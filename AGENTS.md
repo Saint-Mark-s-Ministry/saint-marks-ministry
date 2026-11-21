@@ -10,6 +10,7 @@ Deep references live in `docs/`:
 |---|---|
 | [`docs/weekly-deployments.md`](docs/weekly-deployments.md) | Weekly release branches, the draft master PR, release validation, and urgent hotfixes |
 | [`docs/permissions.md`](docs/permissions.md) | Every role, every permission helper, and the Sunday School authority model. **Read before touching any authorization code.** |
+| [`docs/alhan.md`](docs/alhan.md) | Alhan classes and servant access: assignment-based, independent of Sunday School and prep |
 | [`docs/sunday-school-mode.md`](docs/sunday-school-mode.md) | Sunday School mode end to end: schema, routes, invariants, how to extend it |
 | [`docs/ASYNC_STUDENT_NOTES_FEATURE_PLAN.md`](docs/ASYNC_STUDENT_NOTES_FEATURE_PLAN.md) | Design notes for the async-student note submission flow |
 | [`docs/coptic-io.md`](docs/coptic-io.md) | The church calendar (Coptic IO): readings, Synaxarium, fasts and feasts, shown to every role |

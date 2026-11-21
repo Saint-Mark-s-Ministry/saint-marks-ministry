@@ -390,6 +390,16 @@ nothing else in the app accepts these tokens. See the [inspection tool guide](su
 
 ---
 
+## Alhan
+
+Alhan access is assignment-based too, but separate from Sunday School: it comes
+only from an `AlhanServantAssignment` (or `SUPER_ADMIN` / `PRIEST` administration),
+resolved by `getAlhanAccess` in `lib/alhan-access.ts`. A Sunday School assignment,
+`SERVANT_PREP` role or prep authority grants nothing there, and vice versa. See
+[`alhan.md`](alhan.md).
+
+---
+
 ## Why Sunday School is not role-based
 
 The first implementation gave the `SERVANT_PREP` role blanket Sunday School
