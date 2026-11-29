@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { VisitationMapPlanner } from '@/components/visitation-map-planner'
 import { CARE_GUIDE_HREF } from '@/lib/guides'
 
 import { StudentName } from '@/components/student-history-provider'
@@ -63,7 +64,7 @@ const CALL_OUTCOME_LABELS: Record<SundaySchoolPhoneCallOutcome, string> = {
 function VisitationsContent() {
   const searchParams = useSearchParams()
   const requestedChildId = searchParams.get('childId')
-  const { status } = useSundaySchoolGuard()
+  const { status, session } = useSundaySchoolGuard()
   const { data, error, isLoading, mutate } = useSundaySchoolVisitations()
   const { data: ageGroupsData } = useSundaySchoolAgeGroups()
   const response = data as SundaySchoolVisitationsResponse | undefined
@@ -268,6 +269,7 @@ function VisitationsContent() {
       <div className="flex flex-col gap-5">
         <PageHeader title="Care" meta={[selectedClass?.name, 'Visits and phone calls for each child']} actions={<Button asChild variant="outline" className="w-full md:w-auto"><Link href={CARE_GUIDE_HREF}><CirclePlay aria-hidden />Watch guide</Link></Button>} />
         <CareHubTabs />
+        <div><VisitationMapPlanner viewerId={session?.user.id} /></div>
 
         {response?.standing.readOnly && (
           <div role="status" className="rounded-lg bg-info-tint px-4 py-2.5 text-[13px] text-info">
