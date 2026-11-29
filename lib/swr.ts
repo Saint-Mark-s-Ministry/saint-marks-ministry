@@ -592,3 +592,12 @@ export function usePublicAttendanceCheckIn(token: string) {
       return data
     }, { revalidateOnFocus: true, refreshInterval: 15000, shouldRetryOnError: false })
 }
+
+/** Private addresses are requested only while the planner is open. */
+export function useVisitationMap(viewerId?: string) {
+  return useSWR<import('@/types/visitation-map').VisitationMapResponse>(
+    viewerId ? ['/api/sunday-school/children/visitation-map', viewerId] : null,
+    ([url]: [string, string]) => fetcher(url),
+    { ...defaultSWRConfig, revalidateOnMount: true, revalidateOnFocus: true, refreshInterval: 60000, dedupingInterval: 0, keepPreviousData: false, shouldRetryOnError: false },
+  )
+}
