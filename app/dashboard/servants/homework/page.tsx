@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/dialog'
 import { useSundaySchoolGuard } from '@/hooks/useSundaySchoolGuard'
 import { useSundaySchoolHomework } from '@/lib/swr'
+import { compareHomeworkNames, recentHomeworkWeeks } from '@/lib/homework-display'
 import { formatDateUTC } from '@/lib/utils'
 import type {
   SundaySchoolHomeworkDisplayStatus,
@@ -51,6 +52,8 @@ export default function SundaySchoolHomeworkPage() {
   const [instructions, setInstructions] = useState('')
   const [links, setLinks] = useState<LinkDraft[]>([])
   const [saving, setSaving] = useState(false)
+  const [sortBy, setSortBy] = useState<'firstName' | 'lastName'>('lastName')
+  const [completionSaving, setCompletionSaving] = useState(false)
   const [marks, setMarks] = useState<Record<string, SundaySchoolHomeworkDisplayStatus>>({})
 
   const classes = useMemo(() => homeworkData?.classes ?? [], [homeworkData?.classes])
@@ -122,30 +125,27 @@ export default function SundaySchoolHomeworkPage() {
     await mutate()
   }
 
-  const saveMarks = async () => {
-    if (!selectedWeek?.homework) return
-    setSaving(true)
+  const saveMark = async (childId: string, mark: SundaySchoolHomeworkDisplayStatus) => {
+    if (!selectedWeek?.homework || !selectedClass?.canEdit || completionSaving) return
+    setCompletionSaving(true)
     try {
       const response = await fetch(`/api/sunday-school/homework/${selectedWeek.homework.id}/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          records: (homeworkData?.roster ?? []).map(child => ({
-            childId: child.id,
-            status: marks[child.id] === 'NOT_RECORDED' ? null : marks[child.id],
-          })),
-        }),
+        body: JSON.stringify({ records: [{ childId, status: mark === 'NOT_RECORDED' ? null : mark }] }),
       })
       const body = await response.json()
       if (!response.ok) throw new Error(body.error || 'Failed to save completion')
-      toast.success('Homework completion saved')
+      setMarks(current => ({ ...current, [childId]: mark }))
       await mutate()
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'Failed to save completion')
+      toast.error(error instanceof Error ? error.message : 'Failed to save completion; please try again')
     } finally {
-      setSaving(false)
+      setCompletionSaving(false)
     }
   }
+  const roster = [...(homeworkData?.roster ?? [])].sort((a, b) => compareHomeworkNames(a, b, sortBy))
+  const recentWeeks = recentHomeworkWeeks(weeks)
 
   const history = useMemo(() => {
     const children = new Map((homeworkData?.roster ?? []).map(child => [child.id, child]))
@@ -164,8 +164,8 @@ export default function SundaySchoolHomeworkPage() {
     const notCompleted = statuses.filter(value => value === 'NOT_COMPLETED').length
     const recorded = completed + notCompleted
       return { ...child, completed, notCompleted, notRecorded: statuses.length - recorded, rate: recorded ? Math.round(completed / recorded * 100) : null }
-    }).sort((a, b) => `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`))
-  }, [homeworkData?.roster, weeks])
+    }).sort((a, b) => compareHomeworkNames(a, b, sortBy))
+  }, [homeworkData?.roster, weeks, sortBy])
 
   if (status === 'loading' || isLoading || !session) return <PageLoading />
   if (!homeworkData?.eligible) {
@@ -182,12 +182,16 @@ export default function SundaySchoolHomeworkPage() {
           {classes.length > 1 && (
             <label className="flex items-center gap-2 text-xs font-medium text-ink-3">
               Class
-              <FilterSelect aria-label="Class" value={classId} onChange={setClassId} options={classes.map(cls => ({ value: cls.id, label: cls.name }))} />
+              <FilterSelect aria-label="Class" value={classId} onChange={value => { if (!completionSaving) setClassId(value) }} options={classes.map(cls => ({ value: cls.id, label: cls.name }))} />
             </label>
           )}
           <label className="flex items-center gap-2 text-xs font-medium text-ink-3">
+            Sort names
+            <FilterSelect aria-label="Sort names" value={sortBy} onChange={value => setSortBy(value as 'firstName' | 'lastName')} options={[{ value: 'firstName', label: 'First name' }, { value: 'lastName', label: 'Last name' }]} />
+          </label>
+          <label className="flex items-center gap-2 text-xs font-medium text-ink-3">
             Assigned meeting
-            <FilterSelect aria-label="Assigned meeting" value={weekId} onChange={setWeekId} options={weeks.map(week => ({ value: week.weeklyLessonId, label: formatDateUTC(week.assignedDate) }))} />
+            <FilterSelect aria-label="Assigned meeting" value={weekId} onChange={value => { if (!completionSaving) setWeekId(value) }} options={weeks.map(week => ({ value: week.weeklyLessonId, label: formatDateUTC(week.assignedDate) }))} />
           </label>
         </>
       }>
@@ -219,12 +223,16 @@ export default function SundaySchoolHomeworkPage() {
       </Panel>
 
       {selectedWeek?.homework && <Panel title="Completion roster" description="Only assigned servants can change the official record">
-        {(homeworkData.roster ?? []).length === 0 ? <EmptyState message="No children are currently assigned to this class." /> : <ul className="divide-y divide-line">{homeworkData.roster.map(child => <li key={child.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"><span className="flex items-center gap-2.5"><Initials name={`${child.firstName} ${child.lastName}`} size={32} /><span className="font-medium text-ink"><StudentName id={child.id} name={`${child.firstName} ${child.lastName}`} program="sunday-school" /></span></span><div className="flex flex-wrap items-center gap-1"><Button size="sm" variant={marks[child.id] === 'COMPLETED' ? 'default' : 'outline'} disabled={!selectedClass?.canEdit} onClick={() => setMarks(current => ({ ...current, [child.id]: 'COMPLETED' }))}>Completed</Button><Button size="sm" variant={marks[child.id] === 'NOT_COMPLETED' ? 'destructive' : 'outline'} disabled={!selectedClass?.canEdit} onClick={() => setMarks(current => ({ ...current, [child.id]: 'NOT_COMPLETED' }))}>Not completed</Button><Button size="sm" variant="ghost" disabled={!selectedClass?.canEdit} onClick={() => setMarks(current => ({ ...current, [child.id]: 'NOT_RECORDED' }))}>Clear</Button></div></li>)}</ul>}
-        {selectedClass?.canEdit && homeworkData.roster.length > 0 && <div className="flex justify-end border-t border-line p-3"><Button disabled={saving} onClick={saveMarks}>{saving ? 'Saving…' : 'Save completion'}</Button></div>}
+        {(homeworkData.roster ?? []).length === 0 ? <EmptyState message="No children are currently assigned to this class." /> : <ul className="divide-y divide-line">{roster.map(child => <li key={child.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"><span className="flex items-center gap-2.5"><Initials name={`${child.firstName} ${child.lastName}`} size={32} /><span className="font-medium text-ink"><StudentName id={child.id} name={`${child.firstName} ${child.lastName}`} program="sunday-school" /></span></span><div className="flex flex-wrap items-center gap-1"><Button size="sm" variant={marks[child.id] === 'COMPLETED' ? 'default' : 'outline'} disabled={!selectedClass?.canEdit || completionSaving} onClick={() => void saveMark(child.id, 'COMPLETED')}>Completed</Button><Button size="sm" variant={marks[child.id] === 'NOT_COMPLETED' ? 'destructive' : 'outline'} disabled={!selectedClass?.canEdit || completionSaving} onClick={() => void saveMark(child.id, 'NOT_COMPLETED')}>Not completed</Button><Button size="sm" variant="ghost" disabled={!selectedClass?.canEdit || completionSaving} onClick={() => void saveMark(child.id, 'NOT_RECORDED')}>Clear</Button></div></li>)}</ul>}
+        <p role="status" className="border-t border-line p-3 text-xs text-ink-3">{completionSaving ? 'Saving completion…' : 'Completion changes save automatically.'}</p>
       </Panel>}
 
-      <Panel title="School-year history" description="Completion rate excludes weeks that have not been recorded">
-        {history.length === 0 ? <EmptyState message="No children are currently assigned to this class." /> : <ul className="divide-y divide-line">{history.map(child => <li key={child.id} className="flex items-center justify-between gap-3 px-4 py-3"><span className="font-medium text-ink"><StudentName id={child.id} name={`${child.firstName} ${child.lastName}`} program="sunday-school" /></span><span className="flex flex-wrap items-center justify-end gap-2 text-xs text-ink-3"><span>{child.completed} completed</span><span>· {child.notCompleted} not completed</span><span>· {child.notRecorded} not recorded</span><strong className="text-ink">{child.rate === null ? '—' : `${child.rate}%`}</strong></span></li>)}</ul>}
+      <Panel title="School-year history" description="Last six due homework weeks, oldest first. Green: completed; red: not completed; outline: not recorded. Rate excludes unrecorded weeks.">
+        {history.length === 0 ? <EmptyState message="No children are currently assigned to this class." /> : <ul className="divide-y divide-line">{history.map(child => <li key={child.id} className="flex items-center justify-between gap-3 px-4 py-3"><span className="font-medium text-ink"><StudentName id={child.id} name={`${child.firstName} ${child.lastName}`} program="sunday-school" /></span><span className="flex flex-wrap items-center justify-end gap-2 text-xs text-ink-3"><span className="flex gap-1" aria-label="Recent homework, oldest first">{recentWeeks.map(week => {
+          const mark = week.homework?.completions.find(completion => completion.childId === child.id)?.status
+          const label = formatDateUTC(week.dueDate) + ': ' + (mark === 'COMPLETED' ? 'Completed' : mark === 'NOT_COMPLETED' ? 'Not completed' : 'Not recorded')
+          return <span key={week.weeklyLessonId} role="img" aria-label={label} title={label} className={'inline-block size-3 rounded-full ' + (mark === 'COMPLETED' ? 'bg-ok' : mark === 'NOT_COMPLETED' ? 'bg-bad' : 'border border-line')} />
+        })}</span><span>{child.completed} completed</span><span>· {child.notCompleted} not completed</span><span>· {child.notRecorded} not recorded</span><strong className="text-ink">{child.rate === null ? '—' : `${child.rate}%`}</strong></span></li>)}</ul>}
       </Panel>
 
       <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
