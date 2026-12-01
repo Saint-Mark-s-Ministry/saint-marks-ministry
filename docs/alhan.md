@@ -2,6 +2,9 @@
 
 Alhan groups are a third ministry area beside Servants Prep and Sunday School.
 This covers classes and servant access. Attendance, lessons and UI are later work.
+The behavior scoring policy is a draft in
+[`alhan-behavior-policy.md`](alhan-behavior-policy.md). Don't implement scoring
+until that page's decisions are agreed and recorded.
 
 ## Model
 
