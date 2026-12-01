@@ -59,7 +59,7 @@ export function assertCanWriteBusinessData(context: AuthorizationContext): void 
   if (!canWriteBusinessData(context)) throw new AuthorizationError("Forbidden")
 }
 
-function newYorkCalendarDate(now: Date): Date {
+export function newYorkCalendarDate(now: Date): Date {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/New_York",
     year: "numeric",
