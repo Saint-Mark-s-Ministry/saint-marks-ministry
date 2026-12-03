@@ -332,6 +332,7 @@ model User {
   asyncApprovedEnrollments StudentEnrollment[]   @relation("AsyncApprovedBy")
   slips                    StudentSlip[]         @relation("StudentSlips")
   uploadedSlips            StudentSlip[]         @relation("UploadedSlips")
+  reviewedSlips            StudentSlip[]         @relation("ReviewedSlips")
   legacyNoteSubmissions    AsyncNoteSubmission[] @relation("StudentNoteSubmissions") @ignore
   legacyReviewedNotes      AsyncNoteSubmission[] @relation("ReviewedNoteSubmissions") @ignore
 
@@ -765,11 +766,14 @@ model StudentSlip {
   imageUrl    String
   periodStart DateTime? // CONFESSION only
   uploadedBy  String?
+  reviewedAt  DateTime? // CONFESSION only
+  reviewedBy  String?
   createdAt   DateTime  @default(now())
 
   // Relations
   student           User               @relation("StudentSlips", fields: [studentId], references: [id], onDelete: Cascade)
   uploader          User?              @relation("UploadedSlips", fields: [uploadedBy], references: [id], onDelete: SetNull)
+  reviewer          User?              @relation("ReviewedSlips", fields: [reviewedBy], references: [id], onDelete: SetNull)
   attendanceRecords AttendanceRecord[]
 
   @@unique([studentId, type, periodStart])
