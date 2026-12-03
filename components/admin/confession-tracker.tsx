@@ -4,6 +4,8 @@ import { StudentProfileLink } from '@/components/student-profile-link'
 
 import { useMemo, useState } from 'react'
 import useSWR from 'swr'
+import { useSession } from 'next-auth/react'
+import type { YearLevel } from '@prisma/client'
 import { toast } from 'sonner'
 import { Trash2 } from 'lucide-react'
 import { KpiStrip } from '@/components/ds/kpi-strip'
@@ -11,6 +13,7 @@ import { Panel } from '@/components/ds/panel'
 import { Segmented } from '@/components/ds/segmented'
 import { SearchField } from '@/components/ds/search-field'
 import { StatusBadge, type Tone } from '@/components/ds/status-badge'
+import { Button } from '@/components/ui/button'
 import { FilterSelect } from '@/components/ui/filter-select'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -26,11 +29,12 @@ import {
   type ConfessionPeriod,
   type ConfessionPeriodStatus,
 } from '@/lib/confession'
-import { uploadSlip, deleteSlip, useSlips } from '@/lib/slips-client'
+import { uploadSlip, deleteSlip, useSlips, verifyConfessionSlip } from '@/lib/slips-client'
 
 export interface ConfessionEnrollment {
   studentId: string
   academicYearId: string | null
+  yearLevel?: YearLevel | null
   attendanceStartDate: string | null
   enrolledAt: string
   student: { id: string; name: string }
@@ -43,11 +47,14 @@ interface ConfessionSlip {
   periodStart: string
   imageUrl: string
   createdAt: string
+  reviewedAt: string | null
+  reviewer: { name: string } | null
   uploader: { name: string } | null
 }
 
 const STATUS_BADGE: Record<ConfessionPeriodStatus, { label: string; tone: Tone | null }> = {
-  slip: { label: 'Received', tone: 'ok' },
+  verified: { label: 'Verified', tone: 'ok' },
+  pending: { label: 'Awaiting verification', tone: 'warn' },
   registration: { label: 'Registration', tone: 'info' },
   missing: { label: 'Missed', tone: 'bad' },
   due: { label: 'Due', tone: 'warn' },
@@ -55,7 +62,7 @@ const STATUS_BADGE: Record<ConfessionPeriodStatus, { label: string; tone: Tone |
   na: { label: 'Not enrolled', tone: null },
 }
 
-type View = 'all' | 'due' | 'received' | 'missed'
+type View = 'all' | 'pending' | 'due' | 'verified' | 'missed'
 
 /**
  * Grid of students × 2-month confession periods for an academic year.
@@ -63,6 +70,8 @@ type View = 'all' | 'due' | 'received' | 'missed'
  * otherwise all active students are loaded.
  */
 export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: ConfessionEnrollment; canEdit: boolean }) {
+  const { data: session } = useSession()
+  const canVerify = canEdit && !!session?.user && session.user.role !== 'PRIEST' && !session.impersonating
   const { data: years = [] } = useSWR<AcademicYear[]>('/api/academic-years', fetcher, staticDataConfig)
   const { data: fetched, error } = useSWR<ConfessionEnrollment[]>(
     enrollment ? null : '/api/enrollments?status=ACTIVE',
@@ -74,6 +83,8 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
 
   const [pickedYearId, setYearId] = useState('')
   const [busyCell, setBusyCell] = useState<string | null>(null)
+  const [verifyingSlipId, setVerifyingSlipId] = useState<string | null>(null)
+  const [cohort, setCohort] = useState('all')
   const [search, setSearch] = useState('')
   const [view, setView] = useState<View>('all')
   const [father, setFather] = useState('all')
@@ -90,27 +101,32 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
       const cells = periods.map(period => {
         const key = `${e.studentId}|${period.start.toISOString()}`
         const slip = slipByKey.get(key)
-        return { key, period, slip, status: getConfessionPeriodStatus(period, start, !!slip) }
+        return { key, period, slip, status: getConfessionPeriodStatus(period, start, slip) }
       })
       return { enrollment: e, cells, missing: cells.filter(c => c.status === 'missing').length }
     })
   }, [enrollments, slips, years, yearId])
 
+  const cohortRows = rows.filter(({ enrollment: student }) =>
+    cohort === 'all' || (cohort === 'async' ? student.yearLevel === null : student.yearLevel === cohort)
+  )
   const now = new Date()
   const currentIndex = rows[0]?.cells.findIndex(({ period }) => period.start <= now && now < period.end) ?? -1
   const current = currentIndex >= 0 ? rows[0]?.cells[currentIndex].period : undefined
   const currentStatus = (r: (typeof rows)[number]) => (currentIndex >= 0 ? r.cells[currentIndex].status : undefined)
   const counts = {
-    received: rows.filter((r) => currentStatus(r) === 'slip' || currentStatus(r) === 'registration').length,
-    due: rows.filter((r) => currentStatus(r) === 'due').length,
-    missed: rows.filter((r) => r.missing > 0).length,
+    pending: cohortRows.filter((r) => r.cells.some(({ status }) => status === 'pending')).length,
+    verified: cohortRows.filter((r) => currentStatus(r) === 'verified' || currentStatus(r) === 'registration').length,
+    due: cohortRows.filter((r) => currentStatus(r) === 'due').length,
+    missed: cohortRows.filter((r) => r.missing > 0).length,
   }
   const fathers = [...new Set(rows.map((r) => r.enrollment.fatherOfConfession?.name).filter((n): n is string => !!n))].sort()
 
-  const visibleRows = rows.filter(r =>
+  const visibleRows = cohortRows.filter(r =>
     (view === 'all' ||
       (view === 'due' && currentStatus(r) === 'due') ||
-      (view === 'received' && (currentStatus(r) === 'slip' || currentStatus(r) === 'registration')) ||
+      (view === 'pending' && r.cells.some(({ status }) => status === 'pending')) ||
+      (view === 'verified' && (currentStatus(r) === 'verified' || currentStatus(r) === 'registration')) ||
       (view === 'missed' && r.missing > 0)) &&
     (father === 'all' || (r.enrollment.fatherOfConfession?.name ?? '') === father) &&
     (!search || r.enrollment.student.name.toLowerCase().includes(search.toLowerCase()))
@@ -128,6 +144,19 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
       toast.error(error instanceof Error ? error.message : 'Upload failed')
     } finally {
       setBusyCell(null)
+    }
+  }
+
+  const handleVerify = async (slip: ConfessionSlip) => {
+    setVerifyingSlipId(slip.id)
+    try {
+      await verifyConfessionSlip(slip.id, slip.imageUrl)
+      toast.success('Confession slip verified')
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : 'Failed to verify slip')
+    } finally {
+      await mutateSlips().catch(() => undefined)
+      setVerifyingSlipId(null)
     }
   }
 
@@ -174,6 +203,7 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
                 </th>
               )}
               {cells.map(({ key, period, slip, status }, i) => {
+                const verifying = !!slip && verifyingSlipId === slip.id
                 const meta = STATUS_BADGE[status]
                 const badge = meta.tone ? <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge> : <span className="text-ink-3">—</span>
                 return (
@@ -184,13 +214,27 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
                           href={slip.imageUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="no-underline hover:opacity-80"
+                          className="inline-flex items-center gap-1.5 no-underline hover:opacity-80"
+                          aria-label={`View ${formatConfessionPeriod(period)} slip for ${e.student.name} · ${meta.label}`}
                           title={`View slip · uploaded ${formatToastTimestamp(new Date(slip.createdAt))}${slip.uploader ? ` by ${slip.uploader.name}` : ''}`}
                         >
                           {badge}
+                          <span className="text-xs font-medium text-accent-ink underline">View slip</span>
                         </a>
                       ) : (
                         badge
+                      )}
+                      {status === 'pending' && slip && canVerify && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={verifyingSlipId !== null || busyCell === key}
+                          aria-label={`Verify ${formatConfessionPeriod(period)} slip for ${e.student.name}`}
+                          onClick={() => void handleVerify(slip)}
+                        >
+                          {verifying ? 'Verifying…' : 'Verify slip'}
+                        </Button>
                       )}
                       {canEdit && status !== 'na' && status !== 'upcoming' && (
                         <>
@@ -199,7 +243,7 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
                               type="file"
                               accept="image/*,application/pdf"
                               className="sr-only"
-                              disabled={busyCell === key}
+                              disabled={busyCell === key || verifying}
                               aria-label={`${slip ? 'Replace' : 'Upload'} ${formatConfessionPeriod(period)} slip for ${e.student.name}`}
                               onChange={(ev) => {
                                 const file = ev.target.files?.[0]
@@ -212,6 +256,7 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
                           {slip && (
                             <button
                               type="button"
+                              disabled={verifying || busyCell === key}
                               onClick={() => handleRemove(slip)}
                               aria-label={`Remove ${formatConfessionPeriod(period)} slip`}
                               className="cursor-pointer rounded-md p-1.5 text-ink-3 hover:text-bad"
@@ -222,6 +267,12 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
                         </>
                       )}
                     </div>
+                    {slip?.reviewedAt && (
+                      <div className="mt-1 text-xs text-ink-3">
+                        {formatToastTimestamp(new Date(slip.reviewedAt))}
+                        {slip.reviewer && ` · ${slip.reviewer.name}`}
+                      </div>
+                    )}
                   </td>
                 )
               })}
@@ -251,7 +302,7 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
             value: <span className="text-[22px]">{current ? formatConfessionPeriod(current) : '—'}</span>,
             hint: current ? `Closes ${new Date(current.end.getTime() - 1).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })} · ${daysLeft} days left` : 'Outside the academic year',
           },
-          { label: 'Slips received', value: counts.received, hint: `of ${rows.length} students` },
+          { label: 'Verified or covered', value: counts.verified, hint: `of ${cohortRows.length} students this period` },
           { label: 'Still due', value: counts.due, hint: 'this period', tone: counts.due > 0 ? 'warn' : undefined },
           { label: 'Missed a past period', value: counts.missed, hint: counts.missed === 0 ? 'none yet this year' : 'students', tone: counts.missed > 0 ? 'bad' : undefined },
         ]}
@@ -265,9 +316,10 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
               value={view}
               onChange={setView}
               options={[
-                { value: 'all', label: 'All', count: rows.length },
+                { value: 'all', label: 'All', count: cohortRows.length },
+                { value: 'pending', label: 'Awaiting verification', count: counts.pending },
                 { value: 'due', label: 'Due', count: counts.due },
-                { value: 'received', label: 'Received', count: counts.received },
+                { value: 'verified', label: 'Verified or covered', count: counts.verified },
                 { value: 'missed', label: 'Missed', count: counts.missed },
               ]}
             />
@@ -277,6 +329,17 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
                 value={yearId}
                 onChange={setYearId}
                 options={years.map((y) => ({ value: y.id, label: y.name.replace('-', '–') }))}
+              />
+              <FilterSelect
+                aria-label="Servants Prep class"
+                value={cohort}
+                onChange={setCohort}
+                options={[
+                  { value: 'all', label: 'All classes' },
+                  { value: 'YEAR_1', label: 'Year 1' },
+                  { value: 'YEAR_2', label: 'Year 2' },
+                  { value: 'async', label: 'Async students' },
+                ]}
               />
               <FilterSelect
                 aria-label="Father of confession"
@@ -294,13 +357,13 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
           <p>
             Every student confesses at least once per two-month period. The registration form covers the first period;
             after that, a photo of the slip signed by the father of confession is uploaded here or by the student from
-            their own Confession page.{' '}
+            their own Confession page. Open each student upload to review the signed file before verifying it.{' '}
             <a href={CONFESSION_SLIP_TEMPLATE_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-accent-ink underline">
               View the blank slip
             </a>
           </p>
           <div className="flex flex-wrap gap-2">
-            {(['slip', 'due', 'missing', 'registration', 'upcoming'] as const).map((k) => (
+            {(['verified', 'pending', 'due', 'missing', 'registration', 'upcoming'] as const).map((k) => (
               <StatusBadge key={k} tone={STATUS_BADGE[k].tone as Tone}>{STATUS_BADGE[k].label}</StatusBadge>
             ))}
           </div>

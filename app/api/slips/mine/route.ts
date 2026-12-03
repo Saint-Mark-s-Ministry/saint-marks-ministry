@@ -4,7 +4,7 @@
 // one 2-month period of the active academic year (see lib/confession.ts). The
 // servant-facing upload and tracker stay on /api/slips. Students may only add a
 // slip for a period that is open or has ended, and only replace a slip they
-// uploaded themselves: one a servant recorded is left alone.
+// uploaded themselves while it is awaiting verification.
 import { NextResponse } from "next/server"
 import { put, del } from "@vercel/blob"
 import { Prisma, RoleTag, SlipType } from "@prisma/client"
@@ -61,7 +61,7 @@ export async function GET() {
 
     const slips = await prisma.studentSlip.findMany({
       where: { studentId: user.id, type: SlipType.CONFESSION },
-      select: { id: true, periodStart: true, imageUrl: true, createdAt: true, uploadedBy: true },
+      select: { id: true, periodStart: true, imageUrl: true, createdAt: true, uploadedBy: true, reviewedAt: true },
       orderBy: { periodStart: "asc" },
     })
 
@@ -104,14 +104,17 @@ export async function POST(request: Request) {
     if (!period) {
       return NextResponse.json({ error: "Choose a confession period from this academic year" }, { status: 400 })
     }
-    if (!canStudentUploadConfessionSlip(getConfessionPeriodStatus(period, getStudentStart(enrollment), false))) {
+    if (!canStudentUploadConfessionSlip(getConfessionPeriodStatus(period, getStudentStart(enrollment), undefined))) {
       return NextResponse.json({ error: "This period doesn't need a slip" }, { status: 400 })
     }
 
     const key = { studentId_type_periodStart: { studentId: user.id, type: SlipType.CONFESSION, periodStart: period.start } }
-    const existing = await prisma.studentSlip.findUnique({ where: key, select: { id: true, imageUrl: true, uploadedBy: true } })
+    const existing = await prisma.studentSlip.findUnique({ where: key, select: { id: true, imageUrl: true, uploadedBy: true, reviewedAt: true } })
     if (existing && existing.uploadedBy !== user.id) {
       return NextResponse.json({ error: "A servant already recorded your slip for this period" }, { status: 409 })
+    }
+    if (existing?.reviewedAt) {
+      return NextResponse.json({ error: "This slip has already been verified" }, { status: 409 })
     }
 
     const target = blobUploadTarget(`slips/confession/${user.id}-${Date.now()}`, file)
@@ -125,14 +128,13 @@ export async function POST(request: Request) {
     let slip
     try {
       if (existing) {
-        // Conditional on the slip still being this student's, so a servant's
-        // upload that lands in between is never overwritten.
-        const updated = await prisma.studentSlip.updateMany({
-          where: { id: existing.id, uploadedBy: user.id },
+        // If a reviewer verifies this version first, keep the verified file.
+        const [updated] = await prisma.studentSlip.updateManyAndReturn({
+          where: { id: existing.id, uploadedBy: user.id, imageUrl: existing.imageUrl, reviewedAt: null },
           data: { imageUrl: blob.url, createdAt: new Date() },
         })
-        if (updated.count !== 1) throw new SlipConflictError()
-        slip = await prisma.studentSlip.findUniqueOrThrow({ where: { id: existing.id } })
+        if (!updated) throw new SlipConflictError()
+        slip = updated
       } else {
         slip = await prisma.studentSlip.create({
           data: { studentId: user.id, type: SlipType.CONFESSION, periodStart: period.start, imageUrl: blob.url, uploadedBy: user.id },
@@ -153,7 +155,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(
-      { id: slip.id, periodStart: slip.periodStart, imageUrl: slip.imageUrl, createdAt: slip.createdAt, uploadedByMe: true },
+      { id: slip.id, periodStart: slip.periodStart, imageUrl: slip.imageUrl, createdAt: slip.createdAt, reviewedAt: slip.reviewedAt, uploadedByMe: true },
       { status: 201 }
     )
   } catch (error: unknown) {

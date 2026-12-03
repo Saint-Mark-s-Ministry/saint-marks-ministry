@@ -399,7 +399,8 @@ function ConfessionPanel({ periods }: { periods: ReturnType<typeof myConfessionP
   const current = periods.find((p) => p.isCurrent)
   const missed = periods.filter((p) => p.status === 'missing').length
   const badge = !current ? null
-    : current.status === 'slip' ? <StatusBadge tone="ok">Received</StatusBadge>
+    : current.status === 'verified' ? <StatusBadge tone="ok">Verified</StatusBadge>
+    : current.status === 'pending' ? <StatusBadge tone="warn">Awaiting verification</StatusBadge>
     : current.status === 'due' ? <StatusBadge tone="warn">Due</StatusBadge>
     : current.status === 'registration' ? <StatusBadge tone="info">Covered</StatusBadge>
     : null

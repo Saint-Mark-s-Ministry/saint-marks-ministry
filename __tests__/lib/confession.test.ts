@@ -17,19 +17,20 @@ describe('confession periods', () => {
     const start = getStudentStart({ academicYear: { startDate: year.startDate }, enrolledAt: '2025-07-15' })
     const now = new Date('2026-01-10T00:00:00.000Z')
 
-    expect(getConfessionPeriodStatus(sepOct, start, false, now)).toBe('registration')
-    expect(getConfessionPeriodStatus(novDec, start, false, now)).toBe('missing')
-    expect(getConfessionPeriodStatus(novDec, start, true, now)).toBe('slip')
-    expect(getConfessionPeriodStatus(janFeb, start, false, now)).toBe('due')
-    expect(getConfessionPeriodStatus(marApr, start, false, now)).toBe('upcoming')
+    expect(getConfessionPeriodStatus(sepOct, start, undefined, now)).toBe('registration')
+    expect(getConfessionPeriodStatus(novDec, start, undefined, now)).toBe('missing')
+    expect(getConfessionPeriodStatus(novDec, start, { reviewedAt: null }, now)).toBe('pending')
+    expect(getConfessionPeriodStatus(novDec, start, { reviewedAt: now }, now)).toBe('verified')
+    expect(getConfessionPeriodStatus(janFeb, start, undefined, now)).toBe('due')
+    expect(getConfessionPeriodStatus(marApr, start, undefined, now)).toBe('upcoming')
   })
 
   it('uses the late-start date so earlier periods are N/A', () => {
     const [sepOct, novDec] = getConfessionPeriods(year)
     const start = getStudentStart({ attendanceStartDate: '2025-11-20', academicYear: { startDate: year.startDate }, enrolledAt: '2025-11-18' })
 
-    expect(getConfessionPeriodStatus(sepOct, start, false)).toBe('na')
-    expect(getConfessionPeriodStatus(novDec, start, false)).toBe('registration')
+    expect(getConfessionPeriodStatus(sepOct, start, undefined)).toBe('na')
+    expect(getConfessionPeriodStatus(novDec, start, undefined)).toBe('registration')
   })
 
   it('ignores a late enrolledAt from bulk-created accounts', () => {
@@ -37,14 +38,14 @@ describe('confession periods', () => {
     const start = getStudentStart({ academicYear: { startDate: year.startDate }, enrolledAt: '2025-12-05' })
     const now = new Date('2026-01-10')
 
-    expect(getConfessionPeriodStatus(sepOct, start, false, now)).toBe('registration')
-    expect(getConfessionPeriodStatus(novDec, start, false, now)).toBe('missing')
+    expect(getConfessionPeriodStatus(sepOct, start, undefined, now)).toBe('registration')
+    expect(getConfessionPeriodStatus(novDec, start, undefined, now)).toBe('missing')
   })
 
   it('gives a second-year student no registration period in their second year', () => {
     const start = getStudentStart({ academicYear: { startDate: '2024-09-01' }, enrolledAt: '2024-08-01' })
     const [sepOct] = getConfessionPeriods(year)
-    expect(getConfessionPeriodStatus(sepOct, start, false, new Date('2026-01-01'))).toBe('missing')
+    expect(getConfessionPeriodStatus(sepOct, start, undefined, new Date('2026-01-01'))).toBe('missing')
   })
 })
 
@@ -52,7 +53,7 @@ describe('student confession uploads', () => {
   it('lets students upload only for open or ended periods', () => {
     expect(canStudentUploadConfessionSlip('due')).toBe(true)
     expect(canStudentUploadConfessionSlip('missing')).toBe(true)
-    for (const status of ['registration', 'upcoming', 'na', 'slip'] as const) {
+    for (const status of ['registration', 'upcoming', 'na', 'pending', 'verified'] as const) {
       expect(canStudentUploadConfessionSlip(status)).toBe(false)
     }
   })

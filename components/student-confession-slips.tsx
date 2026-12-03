@@ -21,7 +21,8 @@ import {
 import { uploadSlip, useMyConfessionSlips, type MyConfessionSlip, type MyConfessionSlips } from '@/lib/slips-client'
 
 const STATUS: Record<ConfessionPeriodStatus, { label: string; tone: Tone }> = {
-  slip: { label: 'Received', tone: 'ok' },
+  verified: { label: 'Verified', tone: 'ok' },
+  pending: { label: 'Awaiting verification', tone: 'warn' },
   registration: { label: 'Covered by registration', tone: 'info' },
   missing: { label: 'Missed', tone: 'bad' },
   due: { label: 'Due now', tone: 'warn' },
@@ -44,13 +45,12 @@ export function myConfessionPeriods(data: MyConfessionSlips | undefined, now = n
   const slipByPeriod = new Map(data.slips.map(s => [new Date(s.periodStart).getTime(), s]))
   return getConfessionPeriods(data.year).map(period => {
     const slip = slipByPeriod.get(period.start.getTime())
-    const open = canStudentUploadConfessionSlip(getConfessionPeriodStatus(period, start, false, now))
+    const open = canStudentUploadConfessionSlip(getConfessionPeriodStatus(period, start, undefined, now))
     return {
       period,
       slip,
-      status: getConfessionPeriodStatus(period, start, !!slip, now),
-      // A slip a servant recorded is final from the student's side.
-      canUpload: open && (!slip || slip.uploadedByMe),
+      status: getConfessionPeriodStatus(period, start, slip, now),
+      canUpload: open && (!slip || (slip.uploadedByMe && !slip.reviewedAt)),
       isCurrent: period.start <= now && now < period.end,
     }
   })
@@ -80,10 +80,11 @@ export function StudentConfessionSlips() {
     setBusy(key)
     try {
       await uploadSlip(file, { periodStart: key }, '/api/slips/mine')
-      toast.success('Confession slip uploaded', { description: formatConfessionPeriod(period) })
+      toast.success('Confession slip submitted for verification', { description: formatConfessionPeriod(period) })
       await mutate()
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Upload failed')
+      await mutate()
     } finally {
       setBusy(null)
     }

@@ -11,6 +11,7 @@ export interface MyConfessionSlip {
   periodStart: string
   imageUrl: string
   createdAt: string
+  reviewedAt: string | null
   uploadedByMe: boolean
 }
 
@@ -55,6 +56,18 @@ export async function uploadSlip(file: File, fields: Record<string, string>, end
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.error || 'Upload failed')
   return data
+}
+
+export async function verifyConfessionSlip(id: string, imageUrl: string) {
+  const res = await fetch(`/api/slips/${id}/review`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ imageUrl }),
+  })
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw new Error(data.error || 'Failed to verify slip')
+  }
 }
 
 export async function deleteSlip(id: string) {

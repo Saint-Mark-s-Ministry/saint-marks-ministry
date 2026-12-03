@@ -140,8 +140,11 @@ resolves role tags and the enrollment from the database and ignores any
 client-supplied student identity. A student may upload only for a two-month
 period of the active academic year that is open or has ended (not the period
 their registration covers, and not a future one), and may replace only a slip
-they uploaded themselves; a slip a servant recorded is final from the student's
-side. Servants still list, upload, and remove slips through `/api/slips`.
+they uploaded themselves while it is awaiting verification. A Super Admin or
+Servants Prep servant can verify the exact file they reviewed in the Confession
+Tracker, using the same review permissions as the mentor form. The review
+records the reviewer and time. Servants still list, upload, and remove slips
+through `/api/slips`. Staff-recorded slips are verified when uploaded.
 
 Original grade writes and `/api/exams/[id]/makeup-scores` resolve current
 role tags from the database. `SUPER_ADMIN`, `PRIEST`, and

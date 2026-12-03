@@ -30,7 +30,7 @@ export async function GET(request: Request) {
       include: {
         uploader: { select: { id: true, name: true } },
         // Only attendance slips cover lessons
-        ...(type === SlipType.CONFESSION ? {} : {
+        ...(type === SlipType.CONFESSION ? { reviewer: { select: { name: true } } } : {
           attendanceRecords: {
             select: { lesson: { select: { id: true, title: true, lessonNumber: true, scheduledDate: true } } },
             orderBy: { lesson: { scheduledDate: "asc" } },
@@ -103,11 +103,15 @@ export async function POST(request: Request) {
       }
       const key = { studentId_type_periodStart: { studentId, type, periodStart } }
       const existing = await prisma.studentSlip.findUnique({ where: key, select: { imageUrl: true } })
-      const slip = await withUploadedFile(imageUrl => prisma.studentSlip.upsert({
-        where: key,
-        update: { imageUrl, uploadedBy: user.id, createdAt: new Date() },
-        create: { studentId, type, periodStart, imageUrl, uploadedBy: user.id },
-      }))
+      const slip = await withUploadedFile(imageUrl => {
+        const receivedAt = new Date()
+        const data = { imageUrl, uploadedBy: user.id, createdAt: receivedAt, reviewedAt: receivedAt, reviewedBy: user.id }
+        return prisma.studentSlip.upsert({
+          where: key,
+          update: data,
+          create: { ...data, studentId, type, periodStart },
+        })
+      })
       if (existing) {
         await del(existing.imageUrl, { token: process.env.BLOB_READ_WRITE_TOKEN }).catch(() => {})
       }

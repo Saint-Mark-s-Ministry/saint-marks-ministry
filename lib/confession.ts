@@ -1,6 +1,6 @@
 /**
  * Confession tracking: every student must confess at least once per 2-month
- * period, proven by a father-of-confession slip a servant uploads.
+ * period, documented by a signed slip that staff verify.
  *
  * Periods run in 2-month batches from the first of the academic year's start
  * month (e.g. Sep–Oct, Nov–Dec, …). The period a student joins in is covered
@@ -10,7 +10,8 @@
 export type ConfessionPeriodStatus =
   | 'na'           // before the student joined
   | 'registration' // covered by the registration form
-  | 'slip'         // slip uploaded
+  | 'verified'     // signed slip verified by staff
+  | 'pending'      // uploaded by a student, awaiting verification
   | 'missing'      // period ended with no slip
   | 'due'          // current period, no slip yet
   | 'upcoming'     // period hasn't started
@@ -49,10 +50,10 @@ export function getStudentStart(enrollment: {
 export function getConfessionPeriodStatus(
   period: ConfessionPeriod,
   studentStart: Date,
-  hasSlip: boolean,
+  slip: { reviewedAt: string | Date | null } | undefined,
   now: Date = new Date()
 ): ConfessionPeriodStatus {
-  if (hasSlip) return 'slip'
+  if (slip) return slip.reviewedAt ? 'verified' : 'pending'
   if (period.end <= studentStart) return 'na'
   if (period.start <= studentStart) return 'registration'
   if (period.start > now) return 'upcoming'
@@ -78,7 +79,7 @@ export const CONFESSION_SLIP_TEMPLATE_URL =
  * period's status *ignoring* any slip already on file: only a period that is
  * open now or already ended. The registration-covered period, periods before
  * they joined, and future periods need no slip. Replacing an existing slip is
- * decided separately (students may only replace their own uploads).
+ * decided separately (students may replace their own uploads while pending).
  */
 export function canStudentUploadConfessionSlip(statusWithoutSlip: ConfessionPeriodStatus): boolean {
   return statusWithoutSlip === 'due' || statusWithoutSlip === 'missing'

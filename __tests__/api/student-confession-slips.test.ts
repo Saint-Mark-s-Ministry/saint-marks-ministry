@@ -4,7 +4,7 @@ import { Prisma, RoleTag } from '@prisma/client'
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(), context: vi.fn(), put: vi.fn(), del: vi.fn(),
   enrollment: vi.fn(), year: vi.fn(), slips: vi.fn(), existing: vi.fn(),
-  create: vi.fn(), updateMany: vi.fn(), byId: vi.fn(),
+  create: vi.fn(), updateMany: vi.fn(), replace: vi.fn(),
 }))
 vi.mock('@/lib/auth-helpers', () => ({ requireAuth: mocks.auth }))
 vi.mock('@/lib/authorization', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/authorization')>(), getAuthorizationContext: mocks.context }))
@@ -12,9 +12,10 @@ vi.mock('@vercel/blob', () => ({ put: mocks.put, del: mocks.del }))
 vi.mock('@/lib/prisma', () => ({ prisma: {
   studentEnrollment: { findUnique: mocks.enrollment },
   academicYear: { findFirst: mocks.year },
-  studentSlip: { findMany: mocks.slips, findUnique: mocks.existing, create: mocks.create, updateMany: mocks.updateMany, findUniqueOrThrow: mocks.byId },
+  studentSlip: { findMany: mocks.slips, create: mocks.create, updateMany: mocks.updateMany, updateManyAndReturn: mocks.replace, findUnique: mocks.existing },
 } }))
 import { GET, POST } from '@/app/api/slips/mine/route'
+import { POST as review } from '@/app/api/slips/[id]/review/route'
 
 const NOV = '2026-11-01T00:00:00.000Z'
 const year = { id: 'year', name: '2026-2027', startDate: new Date('2026-09-01T00:00:00Z'), endDate: new Date('2027-06-30T00:00:00Z') }
@@ -25,6 +26,15 @@ function request({ periodStart = NOV, type = 'image/jpeg', size = 5, studentId }
   data.set('file', new File(['x'.repeat(size)], 'slip.jpg', { type }))
   if (studentId) data.set('studentId', studentId)
   return { formData: async () => data } as Request
+}
+
+const reviewParams = { params: Promise.resolve({ id: 'slip-1' }) }
+
+function reviewRequest() {
+  return new Request('http://localhost/api/slips/slip-1/review', {
+    method: 'POST',
+    body: JSON.stringify({ imageUrl: 'https://blob/current.jpg' }),
+  })
 }
 
 describe('student confession slips API', () => {
@@ -42,7 +52,7 @@ describe('student confession slips API', () => {
     mocks.del.mockResolvedValue(undefined)
     mocks.create.mockImplementation(async ({ data }) => ({ id: 'slip-1', createdAt: new Date(), ...data }))
     mocks.updateMany.mockResolvedValue({ count: 1 })
-    mocks.byId.mockResolvedValue({ id: 'slip-1', periodStart: new Date(NOV), imageUrl: 'https://blob/new.jpg', createdAt: new Date() })
+    mocks.replace.mockResolvedValue([{ id: 'slip-1', periodStart: new Date(NOV), imageUrl: 'https://blob/new.jpg', createdAt: new Date(), reviewedAt: null }])
   })
   afterEach(() => vi.useRealTimers())
 
@@ -99,14 +109,57 @@ describe('student confession slips API', () => {
     mocks.existing.mockResolvedValue({ id: 'slip-1', imageUrl: 'https://blob/old.jpg', uploadedBy: 'servant' })
     expect((await POST(request())).status).toBe(409)
     expect(mocks.put).not.toHaveBeenCalled()
-    expect(mocks.updateMany).not.toHaveBeenCalled()
+    expect(mocks.replace).not.toHaveBeenCalled()
   })
 
   it('replaces the student’s own slip and deletes the old photo', async () => {
     mocks.existing.mockResolvedValue({ id: 'slip-1', imageUrl: 'https://blob/old.jpg', uploadedBy: 'student-1' })
     expect((await POST(request())).status).toBe(201)
-    expect(mocks.updateMany.mock.calls[0][0].where).toEqual({ id: 'slip-1', uploadedBy: 'student-1' })
+    expect(mocks.replace).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'slip-1', uploadedBy: 'student-1', imageUrl: 'https://blob/old.jpg', reviewedAt: null },
+    }))
     expect(mocks.del).toHaveBeenCalledWith('https://blob/old.jpg', expect.anything())
+  })
+
+  it('locks a student upload once it is verified', async () => {
+    mocks.existing.mockResolvedValue({ id: 'slip-1', imageUrl: 'https://blob/old.jpg', uploadedBy: 'student-1', reviewedAt: new Date() })
+    expect((await POST(request())).status).toBe(409)
+    expect(mocks.put).not.toHaveBeenCalled()
+  })
+
+  it('discards the new photo if verification wins a race with replacement', async () => {
+    mocks.existing.mockResolvedValue({ id: 'slip-1', imageUrl: 'https://blob/old.jpg', uploadedBy: 'student-1', reviewedAt: null })
+    mocks.replace.mockResolvedValue([])
+    expect((await POST(request())).status).toBe(409)
+    expect(mocks.del).toHaveBeenCalledExactlyOnceWith('https://blob/new.jpg', expect.anything())
+  })
+
+  it('verifies the exact file a Prep servant reviewed', async () => {
+    mocks.auth.mockResolvedValue({ id: 'servant-1' })
+    mocks.context.mockResolvedValue({ roleTags: new Set([RoleTag.SERVANTS_PREP_SERVANT]), disabled: false, readOnly: false })
+    expect((await review(reviewRequest(), reviewParams)).status).toBe(200)
+    expect(mocks.updateMany).toHaveBeenCalledWith({
+      where: { id: 'slip-1', type: 'CONFESSION', imageUrl: 'https://blob/current.jpg', reviewedAt: null },
+      data: { reviewedAt: new Date(), reviewedBy: 'servant-1' },
+    })
+  })
+
+  it('asks staff to review the new file if the student replaced the previous one', async () => {
+    mocks.context.mockResolvedValue({ roleTags: new Set([RoleTag.SUPER_ADMIN]), disabled: false, readOnly: false })
+    mocks.updateMany.mockResolvedValue({ count: 0 })
+    mocks.existing.mockResolvedValue({ imageUrl: 'https://blob/replacement.jpg', reviewedAt: null })
+    expect((await review(reviewRequest(), reviewParams)).status).toBe(409)
+  })
+
+  it.each([
+    { roleTags: new Set([RoleTag.SERVANTS_PREP_STUDENT]), disabled: false, readOnly: false },
+    { roleTags: new Set([RoleTag.PRIEST, RoleTag.SERVANTS_PREP_SERVANT]), disabled: false, readOnly: false },
+    { roleTags: new Set([RoleTag.SERVANTS_PREP_SERVANT]), disabled: false, readOnly: true },
+    { roleTags: new Set([RoleTag.SUPER_ADMIN]), disabled: true, readOnly: false },
+  ])('blocks review by ineligible accounts (%o)', async (context) => {
+    mocks.context.mockResolvedValue(context)
+    expect((await review(reviewRequest(), reviewParams)).status).toBe(403)
+    expect(mocks.updateMany).not.toHaveBeenCalled()
   })
 
   it('discards the new photo if a servant’s slip lands first', async () => {
