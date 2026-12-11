@@ -204,6 +204,23 @@ export const SUNDAY_SCHOOL_ASSIGNABLE_ROLES: UserRole[] = [
   UserRole.SERVANT_PREP,
 ]
 
+/**
+ * Alhan is assignment-based and separate from Sunday School. The only
+ * role-derived power is administration: these accounts may create groups and
+ * appoint leaders. Everything else (rosters, enrollment, attendance) needs an
+ * Alhan assignment, and no prep or Sunday School role grants it.
+ */
+export const canAdministerAlhan = (role: UserRole) =>
+  role === UserRole.SUPER_ADMIN || role === UserRole.PRIEST
+
+/** Accounts that may receive an Alhan assignment. Students and parents may not. */
+export const canBeAssignedToAlhan = (role: UserRole) =>
+  role === UserRole.SUPER_ADMIN ||
+  role === UserRole.PRIEST ||
+  role === UserRole.SERVANT_PREP ||
+  role === UserRole.MENTOR ||
+  role === UserRole.SERVANT
+
 export const canBeAssignedToSundaySchool = (
   role: UserRole,
   roleTags: Iterable<RoleTag> = []

@@ -69,6 +69,13 @@ enum SundaySchoolEnrollmentStatus {
   GRADUATED
 }
 
+// Alhan (hymns) ministry. Authority is assignment-based and entirely separate
+// from Sunday School: see lib/alhan-access.ts and docs/alhan.md.
+enum AlhanAuthority {
+  SERVANT
+  LEADER
+}
+
 enum SundaySchoolRolloverDisposition {
   PROMOTE
   HOLD
@@ -348,6 +355,11 @@ model User {
   sundaySchoolServing                   SundaySchoolServantAssignment[]  @relation("SundaySchoolServantAssignments")
   assignedSundaySchoolServants          SundaySchoolServantAssignment[]  @relation("AssignedSundaySchoolServantAssignments")
   endedSundaySchoolServantAssignments   SundaySchoolServantAssignment[]  @relation("EndedSundaySchoolServantAssignments")
+  alhanServing                          AlhanServantAssignment[]         @relation("AlhanServantAssignmentUser")
+  alhanAssignmentsGiven                 AlhanServantAssignment[]         @relation("AlhanServantAssignmentAssignedBy")
+  alhanAssignmentsEnded                 AlhanServantAssignment[]         @relation("AlhanServantAssignmentEndedBy")
+  alhanEnrollmentsAdded                 AlhanEnrollment[]                @relation("AlhanEnrollmentAddedBy")
+  alhanEnrollmentsEnded                 AlhanEnrollment[]                @relation("AlhanEnrollmentEndedBy")
   sundaySchoolMeetingAttendance SundaySchoolMeetingAttendance[] @relation("SundaySchoolMeetingAttendee")
   recordedSundaySchoolMeetingAttendance SundaySchoolMeetingAttendance[] @relation("SundaySchoolMeetingRecorder")
   takenSundaySchoolSessions             SundaySchoolSession[]            @relation("TakenSundaySchoolSessions")
@@ -948,6 +960,9 @@ model SundaySchoolYear {
   rolloverRunsAsSource       SundaySchoolRolloverRun[]       @relation("SundaySchoolRolloverSourceYear")
   rolloverRunsAsTarget       SundaySchoolRolloverRun[]       @relation("SundaySchoolRolloverTargetYear")
   sundaySchoolAgeGroupLevels SundaySchoolAgeGroupLevel[]
+  alhanClasses               AlhanClass[]
+  alhanEnrollments           AlhanEnrollment[]
+  alhanAssignments           AlhanServantAssignment[]
 
   @@index([status, startDate, endDate])
 }
@@ -1131,6 +1146,7 @@ model SundaySchoolChild {
   enrollments         SundaySchoolEnrollment[]
   rosterImportRows    SundaySchoolRosterImportRow[]
   rosterLink          SundaySchoolRosterLink?          @relation(fields: [rosterLinkId], references: [id], onDelete: SetNull)
+  alhanEnrollments    AlhanEnrollment[]
 
   @@index([classId])
   @@index([familyId])
@@ -2218,4 +2234,86 @@ model PasskeyChallenge {
 
   @@index([expiresAt])
   @@index([userId])
+}
+
+// ============================================
+// Alhan — hymns ministry classes
+// ============================================
+//
+// Alhan groups are independent of Sunday School classes. They reuse the
+// existing SundaySchoolChild profile (and its guardian links) by reference, so
+// a child is never duplicated, but membership lives only in AlhanEnrollment:
+// moving a child between Alhan groups never touches their Sunday School
+// placement, and vice versa. No Alhan row is consulted by Sunday School access.
+
+model AlhanClass {
+  id                 String                   @id @default(cuid())
+  sundaySchoolYearId String
+  name               String                   @db.VarChar(120)
+  description        String?                  @db.Text
+  status             SundaySchoolRecordStatus @default(ACTIVE)
+  createdById        String?
+  createdAt          DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime                 @updatedAt @db.Timestamptz(3)
+
+  sundaySchoolYear SundaySchoolYear         @relation(fields: [sundaySchoolYearId], references: [id], onDelete: Restrict)
+  enrollments      AlhanEnrollment[]
+  assignments      AlhanServantAssignment[]
+
+  @@unique([sundaySchoolYearId, name])
+  @@unique([id, sundaySchoolYearId])
+  @@index([sundaySchoolYearId, status])
+}
+
+model AlhanEnrollment {
+  id                 String    @id @default(cuid())
+  classId            String
+  childId            String
+  sundaySchoolYearId String
+  startedAt          DateTime  @default(now()) @db.Timestamptz(3)
+  endedAt            DateTime? @db.Timestamptz(3)
+  addedById          String?
+  endedById          String?
+  endReason          String?   @db.Text
+
+  class            AlhanClass        @relation(fields: [classId, sundaySchoolYearId], references: [id, sundaySchoolYearId], onDelete: Restrict)
+  child            SundaySchoolChild @relation(fields: [childId], references: [id], onDelete: Restrict)
+  sundaySchoolYear SundaySchoolYear  @relation(fields: [sundaySchoolYearId], references: [id], onDelete: Restrict)
+  addedBy          User?             @relation("AlhanEnrollmentAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  endedBy          User?             @relation("AlhanEnrollmentEndedBy", fields: [endedById], references: [id], onDelete: SetNull)
+
+  // A partial unique index (childId, sundaySchoolYearId) WHERE endedAt IS NULL
+  // is created in the migration: a child is in at most one Alhan group a year.
+  @@index([classId, endedAt])
+  @@index([childId, endedAt])
+  @@index([addedById])
+  @@index([endedById])
+}
+
+// classId set   -> authority over that one Alhan group
+// classId null  -> program-wide LEADER (may create groups and appoint leaders)
+// Never null with SERVANT; validated in the API and by a CHECK in the migration.
+model AlhanServantAssignment {
+  id                 String         @id @default(cuid())
+  userId             String
+  sundaySchoolYearId String
+  classId            String?
+  authority          AlhanAuthority
+  assignedById       String?
+  assignedAt         DateTime       @default(now()) @db.Timestamptz(3)
+  endedAt            DateTime?      @db.Timestamptz(3)
+  endedById          String?
+  endReason          String?        @db.Text
+
+  user             User             @relation("AlhanServantAssignmentUser", fields: [userId], references: [id], onDelete: Cascade)
+  sundaySchoolYear SundaySchoolYear @relation(fields: [sundaySchoolYearId], references: [id], onDelete: Restrict)
+  class            AlhanClass?      @relation(fields: [classId, sundaySchoolYearId], references: [id, sundaySchoolYearId], onDelete: Restrict)
+  assignedBy       User?            @relation("AlhanServantAssignmentAssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+  endedBy          User?            @relation("AlhanServantAssignmentEndedBy", fields: [endedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, endedAt])
+  @@index([classId, endedAt])
+  @@index([sundaySchoolYearId, endedAt])
+  @@index([assignedById])
+  @@index([endedById])
 }
