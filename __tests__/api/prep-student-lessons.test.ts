@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-const mocks = vi.hoisted(() => ({ enrollment: vi.fn(), lessons: vi.fn() }))
-vi.mock('next-auth', () => ({ getServerSession: async () => ({ user: { id: 'student', role: 'STUDENT' } }) }))
+const mocks = vi.hoisted(() => ({ enrollment: vi.fn(), lessons: vi.fn(), sessionUser: vi.fn(), authorization: vi.fn() }))
+vi.mock('next-auth', () => ({ getServerSession: async () => ({ user: mocks.sessionUser() }) }))
+vi.mock('@/lib/authorization', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/authorization')>(),
+  getAuthorizationContext: mocks.authorization,
+}))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 vi.mock('@/lib/prisma', () => ({ prisma: {
   studentEnrollment: { findUnique: mocks.enrollment },
@@ -18,6 +22,9 @@ async function getLessons() {
 
 describe('Prep student lesson attendance', () => {
   beforeEach(() => {
+    mocks.sessionUser.mockReturnValue({ id: 'student', role: 'STUDENT' })
+    mocks.authorization.mockReset()
+    mocks.lessons.mockClear()
     mocks.lessons.mockResolvedValue(dates.map((scheduledDate, i) => ({
       id: `lesson-${i}`, title: 'Lesson', scheduledDate: new Date(scheduledDate),
       resources: [{ id: 'resource', title: 'Notes' }],
@@ -46,5 +53,25 @@ describe('Prep student lesson attendance', () => {
     mocks.enrollment.mockResolvedValue({ isActive: true, isAsyncStudent: false, yearLevel: 'YEAR_2' })
     const lessons = await getLessons()
     expect(lessons[0]).toMatchObject({ asyncPeriod: false, attendance: { status: 'ABSENT' } })
+  })
+
+  it.each([
+    ['a self-registered parent', 'PARENT', { kind: 'none' }],
+    ['a Sunday School servant', 'SERVANT', { kind: 'none' }],
+    ['another student', 'STUDENT', { kind: 'none' }],
+    ["another student's mentor", 'MENTOR', { kind: 'ids', ids: new Set(['other-student']) }],
+  ])('refuses %s reading a student they have no scope over', async (_label, role, prepStudentScope) => {
+    mocks.sessionUser.mockReturnValue({ id: 'someone-else', role })
+    mocks.authorization.mockResolvedValue({ disabled: false, prepStudentScope })
+    const response = await GET(new Request('http://localhost/api/students/student/lessons'), { params: Promise.resolve({ id: 'student' }) })
+    expect(response.status).toBe(403)
+    expect(mocks.lessons).not.toHaveBeenCalled()
+  })
+
+  it("lets the student's mentor read their lessons", async () => {
+    mocks.sessionUser.mockReturnValue({ id: 'mentor', role: 'MENTOR' })
+    mocks.authorization.mockResolvedValue({ disabled: false, prepStudentScope: { kind: 'ids', ids: new Set(['student']) } })
+    mocks.enrollment.mockResolvedValue({ isActive: true, isAsyncStudent: false, yearLevel: 'YEAR_2' })
+    await getLessons()
   })
 })
