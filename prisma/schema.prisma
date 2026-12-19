@@ -391,6 +391,8 @@ model User {
   // Push notification relations
   pushSubscriptions PushSubscription[]
   notifications     Notification[]
+  mutedPushCategories MutedPushCategory[]
+  prepAttendanceNotices PrepAttendanceNotice[]
 
   // Additive identity/authorization foundation. These relations become the
   // source of truth only after the compatibility backfill is reconciled.
@@ -584,6 +586,7 @@ model Lesson {
   examSection       ExamSection           @relation(fields: [examSectionId], references: [id])
   creator           User?                 @relation("CreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
   attendanceRecords AttendanceRecord[]
+  attendanceNotices PrepAttendanceNotice[]
   resources         LessonResource[]
   legacyAsyncNotes  AsyncNoteSubmission[] @ignore
 
@@ -2022,6 +2025,25 @@ model Notification {
   @@index([userId, isRead])
   @@index([userId, createdAt])
   @@index([createdAt])
+}
+
+model MutedPushCategory {
+  userId   String
+  category String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, category])
+}
+
+// Keep the delivery record even after the recipient dismisses the notification.
+model PrepAttendanceNotice {
+  lessonId String
+  userId   String
+  lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([lessonId, userId])
+  @@index([userId])
 }
 
 /// Shared fixed-window counters for login and password-reset rate limits (lib/rate-limit.ts).

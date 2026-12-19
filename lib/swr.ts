@@ -3,6 +3,7 @@ import { SUNDAY_SCHOOL_ATTENDANCE_REMINDERS_URL } from '@/types/sunday-school-at
 import type { ContactBookResponse } from '@/lib/contact-book'
 import type { MenteeAttendanceHistory } from '@/types/mentee-attendance'
 import type { StudentHistory, StudentHistoryTarget } from '@/lib/student-history'
+import type { PushNotificationCategory } from '@/lib/push-notification-categories'
 import { LITURGICAL_API_VERSION, type DailyReadings, type LiturgicalCalendarDay, type LiturgicalCalendarResponse, type LiturgicalDay, type LiturgicalLanguage } from '@/lib/liturgical'
 import useSWR, { SWRConfiguration, mutate } from 'swr'
 import useSWRMutation from 'swr/mutation'
@@ -27,6 +28,16 @@ export const defaultSWRConfig: SWRConfiguration = {
   revalidateOnReconnect: true, // Refetch when network reconnects
   dedupingInterval: 5000, // Dedupe requests within 5 seconds
   errorRetryCount: 3, // Retry failed requests 3 times
+}
+
+export const pushPreferencesUrl = '/api/notifications/preferences'
+
+export function usePushPreferences(userId: string) {
+  return useSWR<{ mutedCategories: PushNotificationCategory[] }>(
+    [pushPreferencesUrl, userId],
+    ([url]: [string, string]) => fetcher(url),
+    { ...defaultSWRConfig, revalidateOnFocus: true },
+  )
 }
 
 export function useStudentHistory(target: StudentHistoryTarget, viewerId?: string) {

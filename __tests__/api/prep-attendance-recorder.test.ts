@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+vi.mock('next/server', async importOriginal => ({
+  ...await importOriginal<typeof import('next/server')>(),
+  after: (callback: () => Promise<void>) => void callback(),
+}))
 const mocks = vi.hoisted(() => ({
   createMany: vi.fn(), updateMany: vi.fn(), update: vi.fn(),
 }))

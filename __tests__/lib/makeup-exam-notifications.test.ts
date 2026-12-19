@@ -86,7 +86,9 @@ describe('makeup booking email and push delivery', () => {
     expect(message.subject).toContain('Student Name')
     expect(message.text).toContain('Fri, Nov 6, 2026')
     expect(message.html).toContain('https://app.example.com/dashboard/admin/exams')
-    expect(mocks.push.mock.calls[0][1]).toMatchObject({ notificationId: `notice-${joshua}`, url: '/dashboard/admin/exams' })
+    expect(mocks.push).toHaveBeenCalledWith(joshua, 'exams', expect.objectContaining({
+      notificationId: `notice-${joshua}`, url: '/dashboard/admin/exams',
+    }))
   })
 
   it('rechecks access before external delivery and skips revoked/disabled accounts', async () => {
@@ -96,7 +98,7 @@ describe('makeup booking email and push delivery', () => {
     expect(mocks.current.mock.calls[0][0].where).toMatchObject({ isDisabled: false, roleAssignments: { some: { revokedAt: null } } })
     expect(mocks.email).toHaveBeenCalledOnce()
     expect(mocks.email.mock.calls[0][0].to).toBe('karen@example.com')
-    expect(mocks.push).toHaveBeenCalledExactlyOnceWith(karen, expect.any(Object))
+    expect(mocks.push).toHaveBeenCalledExactlyOnceWith(karen, 'exams', expect.any(Object))
   })
 
   it('does not let a push failure prevent either email or the other push', async () => {
