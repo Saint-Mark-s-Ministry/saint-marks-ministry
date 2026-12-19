@@ -10,7 +10,7 @@ import { notifyLessonScheduled } from "@/lib/notifications"
 // GET /api/lessons - List lessons
 // Query params:
 //   ?academicYearId=xxx - filter by academic year
-//   ?scheduledInAcademicYearId=xxx - filter by the year's date range (curriculum)
+//   ?scheduledInAcademicYearId=xxx - filter by the year's date range (curriculum and roll call)
 //   ?examSectionId=xxx - filter by exam section
 //   ?status=COMPLETED - filter by status
 //   ?excludeCancelled=true - exclude cancelled lessons (for attendance page)
@@ -44,7 +44,7 @@ export async function GET(request: Request) {
       }
 
       // A rescheduled or duplicated lesson can retain an older year assignment.
-      // Curriculum follows calendar days; attendance/reporting still use academicYearId.
+      // Calendar-based views use the scheduled day to place these lessons.
       const start = new Date(year.startDate)
       start.setUTCHours(0, 0, 0, 0)
       const endExclusive = new Date(year.endDate)

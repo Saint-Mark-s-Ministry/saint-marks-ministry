@@ -149,20 +149,24 @@ export default function AttendancePage() {
   // Fetch lessons when selected year changes
   // Exclude cancelled and exam day lessons at the API level (not needed for attendance)
   useEffect(() => {
+    if (!selectedYearId) return
+    const controller = new AbortController()
+
     const fetchLessons = async () => {
       try {
-        // Build URL with forAttendance filter - excludes cancelled and exam day lessons
         const params = new URLSearchParams({ forAttendance: 'true' })
-        if (selectedYearId && selectedYearId !== 'all') {
-          params.set('academicYearId', selectedYearId)
+        if (selectedYearId !== 'all') {
+          params.set('scheduledInAcademicYearId', selectedYearId)
         }
         const url = `/api/lessons?${params.toString()}`
-        const lessonsRes = await fetch(url)
+        const lessonsRes = await fetch(url, { signal: controller.signal })
+        if (controller.signal.aborted) return
         if (!lessonsRes.ok) {
           setLessons([])
           return
         }
         const lessonsData = await lessonsRes.json()
+        if (controller.signal.aborted) return
         const list: Lesson[] = Array.isArray(lessonsData) ? lessonsData : []
         setLessons(list)
         // Calendar and agenda links open a lesson directly (?lesson=<id>).
@@ -175,11 +179,12 @@ export default function AttendancePage() {
           }
         }
       } catch {
-        setLessons([])
+        if (!controller.signal.aborted) setLessons([])
       }
     }
 
     fetchLessons()
+    return () => controller.abort()
   }, [selectedYearId, selectedLesson?.id])
 
   const updateAttendance = (studentId: string, field: keyof AttendanceRecord, value: string) => {

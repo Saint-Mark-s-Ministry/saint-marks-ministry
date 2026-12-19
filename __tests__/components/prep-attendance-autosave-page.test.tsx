@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 const auth = vi.hoisted(() => ({ session: { user: { id: 'staff', role: 'SERVANT_PREP' } }, status: 'authenticated' }))
 vi.mock('@/hooks/useAdminGuard', () => ({ useAdminGuard: () => auth }))
 vi.mock('@/components/student-profile-link', () => ({ StudentProfileLink: ({ children }: { children: ReactNode }) => <span>{children}</span> }))
+vi.mock('@/components/guides/prep-guide-link', () => ({ PrepGuideLink: () => null }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 import AttendancePage from '@/app/dashboard/admin/attendance/page'
 
@@ -18,9 +19,14 @@ beforeEach(() => {
   failSave = false
   const records = new Map<string, object>()
   fetcher = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url === '/api/academic-years') return Response.json([{ id: 'year', name: '2026-2027', isActive: true }])
+    if (url === '/api/academic-years') return Response.json([{ id: 'year', name: '1999-2000', isActive: true }])
     if (url === '/api/enrollments') return Response.json(['Andrew', 'Zoe'].map((name, index) => ({ student: { id: index ? 'b' : 'a', name, email: `${name}@example.test` }, yearLevel: 'YEAR_1', isActive: true, isAsyncStudent: false })))
-    if (url.startsWith('/api/lessons?')) return Response.json([{ id: 'lesson', title: 'Prayer', lessonNumber: 1, academicYearId: 'year', scheduledDate: '2000-01-02T00:00:00Z', status: 'COMPLETED', examSection: { displayName: 'Spirituality' }, _count: { attendanceRecords: records.size } }])
+    if (url.startsWith('/api/lessons?')) {
+      const params = new URL(url, window.location.origin).searchParams
+      const lesson = { id: 'lesson', title: 'Prayer', lessonNumber: 1, academicYearId: 'old-year', scheduledDate: '2000-01-02T00:00:00Z', status: 'COMPLETED', examSection: { displayName: 'Spirituality' }, _count: { attendanceRecords: records.size } }
+      if (params.get('academicYearId') === 'year') return Response.json([])
+      return Response.json([lesson])
+    }
     if (url.startsWith('/api/attendance?')) return Response.json(Array.from(records.values()))
     if (url.startsWith('/api/expected-absences?')) return Response.json([])
     if (url === '/api/attendance/batch') {
@@ -45,6 +51,10 @@ async function openLesson() {
 describe('Prep attendance autosave page', () => {
   it('autosaves a mark without closing roll call and finishes remaining unmarked students deliberately', async () => {
     const row = await openLesson()
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/lessons?forAttendance=true&scheduledInAcademicYearId=year',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    )
     fireEvent.click(within(row).getByRole('button', { name: 'Present' }))
     await waitFor(() => expect(batches()).toHaveLength(1), { timeout: 2500 })
     expect(JSON.parse(String(batches()[0][1]?.body))).toMatchObject({ finalize: false, records: [{ studentId: 'a', status: 'PRESENT' }] })
