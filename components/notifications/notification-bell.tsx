@@ -4,6 +4,7 @@ import { Dialog, DialogPortal, DialogOverlay, DialogSurface, DialogTitle } from 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import {
   Bell,
   Check,
@@ -20,6 +21,7 @@ import {
   FileText,
   LockKeyhole,
   Star,
+  Settings,
 } from 'lucide-react'
 import { formatDistanceToNow } from '@/lib/format-date'
 import useSWR from 'swr'
@@ -290,6 +292,15 @@ export function NotificationBell({ onOpenChange }: NotificationBellProps = {}) {
                 )}
               </div>
               <div className="flex items-center gap-1">
+                <Link
+                  href="/settings#notifications"
+                  onClick={() => updateOpen(false)}
+                  className="rounded p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
+                  aria-label="Notification preferences"
+                  title="Notification preferences"
+                >
+                  <Settings className="size-4" />
+                </Link>
                 {hasDismissibleUnread && (
                   <button
                     onClick={markAllRead}

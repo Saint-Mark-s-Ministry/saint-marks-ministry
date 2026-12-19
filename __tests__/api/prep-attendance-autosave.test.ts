@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+vi.mock('next/server', async importOriginal => ({
+  ...await importOriginal<typeof import('next/server')>(),
+  after: (callback: () => Promise<void>) => void callback(),
+}))
 
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), createMany: vi.fn(), updateMany: vi.fn(), update: vi.fn(), existing: vi.fn(), notify: vi.fn(), conduct: vi.fn(), absences: vi.fn() }))
 vi.mock('@/lib/auth-helpers', () => ({ requireAuth: mocks.auth }))
@@ -39,6 +43,7 @@ describe('Prep attendance autosave endpoint', () => {
   it('keeps whole-lesson notifications on deliberate Finish and legacy manual saves', async () => {
     expect((await save({ lessonId: 'lesson', records: [{ studentId: 'a', status: 'PRESENT' }] })).status).toBe(200)
     await vi.waitFor(() => expect(mocks.notify).toHaveBeenCalledOnce())
+    expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ lessonId: 'lesson' }))
   })
   it('clears a removed note and arrival time when saving an edited row', async () => {
     mocks.existing.mockResolvedValue([{ id: 'existing-a', studentId: 'a', conductRemoval: false }])

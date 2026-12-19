@@ -85,7 +85,7 @@ export async function deliverMakeupBookingNotifications(deliveries: BookingDeliv
   for (const delivery of deliveries) {
     const recipient = recipients.find(r => r.id === delivery.userId)
     if (!recipient) continue
-    tasks.push(sendPushToUser(recipient.id, {
+    tasks.push(sendPushToUser(recipient.id, 'exams', {
       title: delivery.title, body: delivery.body, url: delivery.url,
       tag: `makeup-booking:${delivery.notificationId}`, notificationId: delivery.notificationId,
     }))

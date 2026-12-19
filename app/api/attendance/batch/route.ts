@@ -1,11 +1,12 @@
 import { recordAttendanceAudit } from "@/lib/attendance-audit"
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireAuth } from "@/lib/auth-helpers"
 import { canManageData } from "@/lib/roles"
 import { AttendanceStatus } from "@prisma/client"
 import { parseTimeString, handleApiError } from "@/lib/api-utils"
 import { notifyAttendanceRecorded, notifyConductRemoval } from "@/lib/notifications"
+import { formatDateUTC } from "@/lib/utils"
 
 interface AttendanceRecord {
   studentId: string
@@ -148,6 +149,7 @@ export async function POST(request: Request) {
 
     const toUpdate: Array<{
       id: string
+      studentId: string
       status: AttendanceStatus
       arrivedAt: Date | null
       notes: string | null
@@ -200,6 +202,7 @@ export async function POST(request: Request) {
       if (existingId) {
         toUpdate.push({
           id: existingId,
+          studentId: record.studentId,
           status,
           arrivedAt,
           notes,
@@ -297,42 +300,43 @@ export async function POST(request: Request) {
       entityType: 'Lesson', entityId: lessonId, targetName: lesson.title,
       attendanceDate: lesson.scheduledDate, personIds: records.map(r => r.studentId) })
 
-    // Send notifications to mentors (non-blocking)
-    const studentIds = records.map((r: AttendanceRecord) => r.studentId)
-    const conductRemovals = records.filter((r: AttendanceRecord) => r.conductRemoval === true &&
+    const conductRemovals = records.filter(r => r.conductRemoval === true &&
       !existingRecords.find(existing => existing.studentId === r.studentId)?.conductRemoval)
-    if (body.finalize !== false || conductRemovals.length > 0) prisma.user.findMany({
-      where: { id: { in: studentIds } },
-      select: { id: true, name: true },
-    }).then(async (students) => {
-      const studentRecords = records.map((r: AttendanceRecord) => ({
-        studentId: r.studentId,
-        studentName: students.find((s) => s.id === r.studentId)?.name || 'Student',
-        status: r.status,
-      }))
-      const lessonDate = lesson.scheduledDate
-        ? new Date(lesson.scheduledDate).toLocaleDateString()
-        : 'N/A'
-      // Quiet autosaves must not send a whole-lesson mentor alert on every tap.
-      if (body.finalize !== false) await notifyAttendanceRecorded({
-        lessonTitle: lesson.title,
-        lessonDate,
-        studentRecords,
-      }).catch(() => {})
-
-      // Notify mentors for each conduct removal (non-blocking)
-      const removedByName = user.name || 'Admin'
-      for (const removal of conductRemovals) {
-        const studentName = students.find((s) => s.id === removal.studentId)?.name || 'Student'
-        notifyConductRemoval({
-          studentId: removal.studentId,
-          studentName,
-          lessonTitle: lesson.title,
-          conductNote: removal.conductNote || '',
-          removedByName,
-        }).catch(() => {})
-      }
-    }).catch(() => {})
+    const sendSummary = body.finalize !== false && records.length > 0
+    if (sendSummary || conductRemovals.length > 0) {
+      after(async () => {
+        try {
+          const students = await prisma.user.findMany({
+            where: { id: { in: records.map(r => r.studentId) } },
+            select: { id: true, name: true },
+          })
+          const names = new Map(students.map(student => [student.id, student.name]))
+          const deliveries = conductRemovals.map(removal => notifyConductRemoval({
+            studentId: removal.studentId,
+            studentName: names.get(removal.studentId) || 'Student',
+            lessonTitle: lesson.title,
+            conductNote: removal.conductNote || '',
+            removedByName: user.name || 'Admin',
+          }))
+          if (sendSummary) deliveries.push(notifyAttendanceRecorded({
+            lessonId,
+            lessonTitle: lesson.title,
+            lessonDate: formatDateUTC(lesson.scheduledDate, { month: 'numeric', day: 'numeric', year: 'numeric' }),
+            studentRecords: [...toCreate, ...toUpdate].map(record => ({
+              studentId: record.studentId,
+              studentName: names.get(record.studentId) || 'Student',
+              status: record.status,
+            })),
+          }))
+          const results = await Promise.allSettled(deliveries)
+          if (results.some(result => result.status === 'rejected')) {
+            console.error('A Prep attendance notification failed to send')
+          }
+        } catch (error) {
+          console.error('Prep attendance notification error:', error)
+        }
+      })
+    }
 
     return NextResponse.json({
       success: true,
