@@ -21,6 +21,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const type = searchParams.get("type")
     const studentId = searchParams.get("studentId")
+    const academicYearId = searchParams.get("academicYearId")
 
     const slips = await prisma.studentSlip.findMany({
       where: {
@@ -39,6 +40,14 @@ export async function GET(request: Request) {
       },
       orderBy: { createdAt: "desc" },
     })
+
+    if (type === SlipType.CONFESSION && academicYearId) {
+      const forms = await prisma.annualMentorInformation.findMany({
+        where: { academicYearId, ...(studentId ? { studentId } : {}) },
+        select: { studentId: true },
+      })
+      return NextResponse.json({ slips, mentorFormStudentIds: forms.map(form => form.studentId) })
+    }
 
     return NextResponse.json(slips)
   } catch (error: unknown) {

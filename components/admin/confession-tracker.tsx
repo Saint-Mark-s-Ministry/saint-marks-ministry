@@ -24,12 +24,13 @@ import {
   CONFESSION_SLIP_TEMPLATE_URL,
   formatConfessionPeriod,
   getConfessionPeriods,
+  getMentorFormPeriodStart,
   getConfessionPeriodStatus,
   getStudentStart,
   type ConfessionPeriod,
   type ConfessionPeriodStatus,
 } from '@/lib/confession'
-import { uploadSlip, deleteSlip, useSlips, verifyConfessionSlip } from '@/lib/slips-client'
+import { uploadSlip, deleteSlip, useConfessionTrackerSlips, verifyConfessionSlip } from '@/lib/slips-client'
 
 export interface ConfessionEnrollment {
   studentId: string
@@ -56,6 +57,7 @@ const STATUS_BADGE: Record<ConfessionPeriodStatus, { label: string; tone: Tone |
   verified: { label: 'Verified', tone: 'ok' },
   pending: { label: 'Awaiting verification', tone: 'warn' },
   registration: { label: 'Registration', tone: 'info' },
+  'mentor-form': { label: 'Mentor form', tone: 'info' },
   missing: { label: 'Missed', tone: 'bad' },
   due: { label: 'Due', tone: 'warn' },
   upcoming: { label: 'Future', tone: 'neutral' },
@@ -78,7 +80,6 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
     fetcher,
     defaultSWRConfig
   )
-  const { data: slips = [], mutate: mutateSlips } = useSlips<ConfessionSlip>('CONFESSION', enrollment?.studentId)
   const enrollments = useMemo(() => (enrollment ? [enrollment] : fetched), [enrollment, fetched])
 
   const [pickedYearId, setYearId] = useState('')
@@ -92,20 +93,26 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
   // Years come newest first; default to the active one
   const yearId = pickedYearId || (years.find(y => y.isActive) ?? years[0])?.id || ''
 
+  const { data: confession, error: slipError, mutate: mutateSlips } =
+    useConfessionTrackerSlips<ConfessionSlip>(yearId, enrollment?.studentId)
+
   const rows = useMemo(() => {
     const year = years.find(y => y.id === yearId)
     const periods = year ? getConfessionPeriods(year) : []
-    const slipByKey = new Map(slips.map(s => [`${s.studentId}|${new Date(s.periodStart).toISOString()}`, s]))
+    const now = new Date()
+    const mentorFormStudents = new Set(confession?.mentorFormStudentIds)
+    const slipByKey = new Map((confession?.slips ?? []).map(s => [`${s.studentId}|${new Date(s.periodStart).toISOString()}`, s]))
     return [...(enrollments ?? [])].sort((a, b) => a.student.name.localeCompare(b.student.name)).map(e => {
       const start = getStudentStart({ ...e, academicYear: years.find(y => y.id === e.academicYearId) })
+      const mentorFormPeriodStart = mentorFormStudents.has(e.studentId) ? getMentorFormPeriodStart(periods, start) : undefined
       const cells = periods.map(period => {
         const key = `${e.studentId}|${period.start.toISOString()}`
         const slip = slipByKey.get(key)
-        return { key, period, slip, status: getConfessionPeriodStatus(period, start, slip) }
+        return { key, period, slip, status: getConfessionPeriodStatus(period, start, slip, now, mentorFormPeriodStart) }
       })
       return { enrollment: e, cells, missing: cells.filter(c => c.status === 'missing').length }
     })
-  }, [enrollments, slips, years, yearId])
+  }, [enrollments, confession, years, yearId])
 
   const cohortRows = rows.filter(({ enrollment: student }) =>
     cohort === 'all' || (cohort === 'async' ? student.yearLevel === null : student.yearLevel === cohort)
@@ -114,9 +121,13 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
   const currentIndex = rows[0]?.cells.findIndex(({ period }) => period.start <= now && now < period.end) ?? -1
   const current = currentIndex >= 0 ? rows[0]?.cells[currentIndex].period : undefined
   const currentStatus = (r: (typeof rows)[number]) => (currentIndex >= 0 ? r.cells[currentIndex].status : undefined)
+  const isCovered = (r: (typeof rows)[number]) => {
+    const status = currentStatus(r)
+    return status === 'verified' || status === 'registration' || status === 'mentor-form'
+  }
   const counts = {
     pending: cohortRows.filter((r) => r.cells.some(({ status }) => status === 'pending')).length,
-    verified: cohortRows.filter((r) => currentStatus(r) === 'verified' || currentStatus(r) === 'registration').length,
+    verified: cohortRows.filter(isCovered).length,
     due: cohortRows.filter((r) => currentStatus(r) === 'due').length,
     missed: cohortRows.filter((r) => r.missing > 0).length,
   }
@@ -126,7 +137,7 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
     (view === 'all' ||
       (view === 'due' && currentStatus(r) === 'due') ||
       (view === 'pending' && r.cells.some(({ status }) => status === 'pending')) ||
-      (view === 'verified' && (currentStatus(r) === 'verified' || currentStatus(r) === 'registration')) ||
+      (view === 'verified' && isCovered(r)) ||
       (view === 'missed' && r.missing > 0)) &&
     (father === 'all' || (r.enrollment.fatherOfConfession?.name ?? '') === father) &&
     (!search || r.enrollment.student.name.toLowerCase().includes(search.toLowerCase()))
@@ -171,8 +182,8 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
     }
   }
 
-  if (error) return <EmptyState message="Failed to load the confession tracker" />
-  if (!enrollments) return <TableSkeleton />
+  if (error || slipError) return <EmptyState message="Failed to load the confession tracker" />
+  if (!enrollments || (yearId && !confession)) return <TableSkeleton />
 
   const table = visibleRows.length === 0 ? (
     <EmptyState message={rows.length === 0 ? 'No active students this year.' : 'No students match these filters.'} />
@@ -355,15 +366,14 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
       >
         <div className="flex flex-col gap-2 border-b border-line px-4 py-2.5 text-xs text-ink-3">
           <p>
-            Every student confesses at least once per two-month period. The registration form covers the first period;
-            after that, a photo of the slip signed by the father of confession is uploaded here or by the student from
-            their own Confession page. Open each student upload to review the signed file before verifying it.{' '}
+            The registration or annual mentor form covers the first applicable period. Students or staff can upload a signed
+            confession slip for each remaining two-month period. Open each student upload to review it before verifying.{' '}
             <a href={CONFESSION_SLIP_TEMPLATE_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-accent-ink underline">
               View the blank slip
             </a>
           </p>
           <div className="flex flex-wrap gap-2">
-            {(['verified', 'pending', 'due', 'missing', 'registration', 'upcoming'] as const).map((k) => (
+            {(['verified', 'pending', 'due', 'missing', 'registration', 'mentor-form', 'upcoming'] as const).map((k) => (
               <StatusBadge key={k} tone={STATUS_BADGE[k].tone as Tone}>{STATUS_BADGE[k].label}</StatusBadge>
             ))}
           </div>

@@ -15,6 +15,7 @@ import {
   formatConfessionPeriod,
   getConfessionPeriodStatus,
   getConfessionPeriods,
+  getMentorFormPeriodStart,
   type ConfessionPeriod,
   type ConfessionPeriodStatus,
 } from '@/lib/confession'
@@ -24,6 +25,7 @@ const STATUS: Record<ConfessionPeriodStatus, { label: string; tone: Tone }> = {
   verified: { label: 'Verified', tone: 'ok' },
   pending: { label: 'Awaiting verification', tone: 'warn' },
   registration: { label: 'Covered by registration', tone: 'info' },
+  'mentor-form': { label: 'Covered by mentor form', tone: 'info' },
   missing: { label: 'Missed', tone: 'bad' },
   due: { label: 'Due now', tone: 'warn' },
   upcoming: { label: 'Upcoming', tone: 'neutral' },
@@ -43,13 +45,15 @@ export function myConfessionPeriods(data: MyConfessionSlips | undefined, now = n
   if (!data?.year || !data.studentStart) return []
   const start = new Date(data.studentStart)
   const slipByPeriod = new Map(data.slips.map(s => [new Date(s.periodStart).getTime(), s]))
-  return getConfessionPeriods(data.year).map(period => {
+  const periods = getConfessionPeriods(data.year)
+  const mentorFormPeriodStart = data.hasAnnualMentorForm ? getMentorFormPeriodStart(periods, start) : undefined
+  return periods.map(period => {
     const slip = slipByPeriod.get(period.start.getTime())
-    const open = canStudentUploadConfessionSlip(getConfessionPeriodStatus(period, start, undefined, now))
+    const open = canStudentUploadConfessionSlip(getConfessionPeriodStatus(period, start, undefined, now, mentorFormPeriodStart))
     return {
       period,
       slip,
-      status: getConfessionPeriodStatus(period, start, slip, now),
+      status: getConfessionPeriodStatus(period, start, slip, now, mentorFormPeriodStart),
       canUpload: open && (!slip || (slip.uploadedByMe && !slip.reviewedAt)),
       isCurrent: period.start <= now && now < period.end,
     }

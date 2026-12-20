@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Prisma, RoleTag } from '@prisma/client'
+import { Prisma, RoleTag, UserRole } from '@prisma/client'
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(), context: vi.fn(), put: vi.fn(), del: vi.fn(),
-  enrollment: vi.fn(), year: vi.fn(), slips: vi.fn(), existing: vi.fn(),
+  mentorForm: vi.fn(), mentorForms: vi.fn(), enrollment: vi.fn(), year: vi.fn(), slips: vi.fn(), existing: vi.fn(),
   create: vi.fn(), updateMany: vi.fn(), replace: vi.fn(),
 }))
 vi.mock('@/lib/auth-helpers', () => ({ requireAuth: mocks.auth }))
@@ -12,9 +12,11 @@ vi.mock('@vercel/blob', () => ({ put: mocks.put, del: mocks.del }))
 vi.mock('@/lib/prisma', () => ({ prisma: {
   studentEnrollment: { findUnique: mocks.enrollment },
   academicYear: { findFirst: mocks.year },
+  annualMentorInformation: { findUnique: mocks.mentorForm, findMany: mocks.mentorForms },
   studentSlip: { findMany: mocks.slips, create: mocks.create, updateMany: mocks.updateMany, updateManyAndReturn: mocks.replace, findUnique: mocks.existing },
 } }))
 import { GET, POST } from '@/app/api/slips/mine/route'
+import { GET as listStaffSlips } from '@/app/api/slips/route'
 import { POST as review } from '@/app/api/slips/[id]/review/route'
 
 const NOV = '2026-11-01T00:00:00.000Z'
@@ -46,6 +48,7 @@ describe('student confession slips API', () => {
     mocks.context.mockResolvedValue({ roleTags: new Set([RoleTag.SERVANTS_PREP_STUDENT]), disabled: false, readOnly: false })
     mocks.enrollment.mockResolvedValue({ isActive: true, status: 'ACTIVE', attendanceStartDate: null, enrolledAt: new Date('2026-08-01'), academicYear: { startDate: year.startDate } })
     mocks.year.mockResolvedValue(year)
+    mocks.mentorForm.mockResolvedValue(null)
     mocks.slips.mockResolvedValue([])
     mocks.existing.mockResolvedValue(null)
     mocks.put.mockResolvedValue({ url: 'https://blob/new.jpg' })
@@ -67,6 +70,20 @@ describe('student confession slips API', () => {
     expect(body.slips[0]).not.toHaveProperty('uploadedBy')
   })
 
+  it('lists mentor form coverage for the staff tracker’s selected student and year', async () => {
+    mocks.auth.mockResolvedValue({ id: 'servant-1', role: UserRole.SERVANT_PREP })
+    mocks.mentorForms.mockResolvedValue([{ studentId: 'student-1' }])
+    const response = await listStaffSlips(new Request(
+      'http://localhost/api/slips?type=CONFESSION&studentId=student-1&academicYearId=year',
+    ))
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ slips: [], mentorFormStudentIds: ['student-1'] })
+    expect(mocks.mentorForms).toHaveBeenCalledWith({
+      where: { studentId: 'student-1', academicYearId: 'year' },
+      select: { studentId: true },
+    })
+  })
+
   it('denies accounts without the Servants Prep student tag', async () => {
     mocks.context.mockResolvedValue({ roleTags: new Set([RoleTag.SUNDAY_SCHOOL_SERVANT]), disabled: false, readOnly: false })
     expect((await GET()).status).toBe(403)
@@ -79,6 +96,21 @@ describe('student confession slips API', () => {
     expect(res.status).toBe(201)
     expect(mocks.create.mock.calls[0][0].data).toMatchObject({ studentId: 'student-1', type: 'CONFESSION', periodStart: new Date(NOV), uploadedBy: 'student-1' })
     expect(mocks.put.mock.calls[0][0]).toMatch(/^slips\/confession\/student-1-\d+\.jpg$/)
+  })
+
+  it('credits an existing annual mentor submission for the first period and allows the next slip', async () => {
+    mocks.enrollment.mockResolvedValue({ isActive: true, status: 'ACTIVE', enrolledAt: new Date('2025-09-01') })
+    mocks.mentorForm.mockResolvedValue({ id: 'already-submitted' })
+
+    const res = await GET()
+    expect(await res.json()).toMatchObject({ hasAnnualMentorForm: true, slips: [] })
+    expect(mocks.mentorForm).toHaveBeenCalledWith({
+      where: { studentId_academicYearId: { studentId: 'student-1', academicYearId: year.id } },
+      select: { id: true },
+    })
+    expect((await POST(request({ periodStart: '2026-09-01T00:00:00.000Z' }))).status).toBe(400)
+    expect(mocks.put).not.toHaveBeenCalled()
+    expect((await POST(request())).status).toBe(201)
   })
 
   it('allows a past period that was missed', async () => {
