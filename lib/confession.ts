@@ -3,15 +3,13 @@
  * period, documented by a signed slip that staff verify.
  *
  * Periods run in 2-month batches from the first of the academic year's start
- * month (e.g. Sep–Oct, Nov–Dec, …). The period a student joins in is covered
- * by their registration. A submitted annual mentor form covers the first
- * eligible period of the year it belongs to.
+ * month (e.g. Sep–Oct, Nov–Dec, …). A signed admission form or a submitted
+ * annual mentor form covers the first eligible period of its academic year.
  */
 
 export type ConfessionPeriodStatus =
   | 'na'           // before the student joined
-  | 'registration' // covered by the registration form
-  | 'mentor-form'  // covered by the annual mentor form
+  | 'mentor-form'  // covered by the signed or annual mentor form
   | 'verified'     // signed slip verified by staff
   | 'pending'      // uploaded by a student, awaiting verification
   | 'missing'      // period ended with no slip
@@ -64,7 +62,6 @@ export function getConfessionPeriodStatus(
   if (slip) return slip.reviewedAt ? 'verified' : 'pending'
   if (period.end <= studentStart) return 'na'
   if (period.start <= now && period.start.getTime() === mentorFormPeriodStart) return 'mentor-form'
-  if (period.start <= studentStart) return 'registration'
   if (period.start > now) return 'upcoming'
   return period.end <= now ? 'missing' : 'due'
 }

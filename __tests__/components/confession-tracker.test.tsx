@@ -36,7 +36,7 @@ it('lets a Prep servant work through multiple pending slips in the selected clas
       })))
     }
     if (url === '/api/slips?type=CONFESSION&academicYearId=year') {
-      return Response.json({ slips, mentorFormStudentIds: ['one'] })
+      return Response.json({ slips, mentorForms: [{ studentId: 'one', url: 'https://example.test/mentor-form.pdf' }] })
     }
     const match = url.match(/^\/api\/slips\/([^/]+)\/review$/)
     const slip = slips.find(item => item.id === match?.[1])
@@ -57,6 +57,8 @@ it('lets a Prep servant work through multiple pending slips in the selected clas
   fireEvent.click(await screen.findByRole('button', { name: /Awaiting verification\s*3/ }))
   fireEvent.change(screen.getByRole('combobox', { name: 'Servants Prep class' }), { target: { value: 'YEAR_1' } })
 
+  expect(screen.getByRole('link', { name: 'View mentor form for First Student' })).toHaveAttribute('href', 'https://example.test/mentor-form.pdf')
+  expect(screen.queryByLabelText('Upload Sep–Oct 2026 slip for First Student')).not.toBeInTheDocument()
   expect(screen.getAllByRole('button', { name: /Verify Nov–Dec 2026 slip for/ })).toHaveLength(2)
   expect(screen.queryByText('Other Class Student')).not.toBeInTheDocument()
   expect(screen.getByRole('link', { name: /View Nov–Dec 2026 slip for First Student/ })).toHaveAttribute('href', slips[0].imageUrl)

@@ -403,7 +403,6 @@ function ConfessionPanel({ periods }: { periods: ReturnType<typeof myConfessionP
     : current.status === 'pending' ? <StatusBadge tone="warn">Awaiting verification</StatusBadge>
     : current.status === 'due' ? <StatusBadge tone="warn">Due</StatusBadge>
     : current.status === 'mentor-form' ? <StatusBadge tone="info">Covered by mentor form</StatusBadge>
-    : current.status === 'registration' ? <StatusBadge tone="info">Covered</StatusBadge>
     : null
   return (
     <Panel

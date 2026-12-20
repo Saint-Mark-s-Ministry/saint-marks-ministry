@@ -24,7 +24,6 @@ import { uploadSlip, useMyConfessionSlips, type MyConfessionSlip, type MyConfess
 const STATUS: Record<ConfessionPeriodStatus, { label: string; tone: Tone }> = {
   verified: { label: 'Verified', tone: 'ok' },
   pending: { label: 'Awaiting verification', tone: 'warn' },
-  registration: { label: 'Covered by registration', tone: 'info' },
   'mentor-form': { label: 'Covered by mentor form', tone: 'info' },
   missing: { label: 'Missed', tone: 'bad' },
   due: { label: 'Due now', tone: 'warn' },
@@ -36,6 +35,7 @@ export interface MyConfessionPeriod {
   period: ConfessionPeriod
   status: ConfessionPeriodStatus
   slip?: MyConfessionSlip
+  mentorFormUrl?: string | null
   canUpload: boolean
   isCurrent: boolean
 }
@@ -46,14 +46,16 @@ export function myConfessionPeriods(data: MyConfessionSlips | undefined, now = n
   const start = new Date(data.studentStart)
   const slipByPeriod = new Map(data.slips.map(s => [new Date(s.periodStart).getTime(), s]))
   const periods = getConfessionPeriods(data.year)
-  const mentorFormPeriodStart = data.hasAnnualMentorForm ? getMentorFormPeriodStart(periods, start) : undefined
+  const mentorFormPeriodStart = data.mentorForm ? getMentorFormPeriodStart(periods, start) : undefined
   return periods.map(period => {
     const slip = slipByPeriod.get(period.start.getTime())
     const open = canStudentUploadConfessionSlip(getConfessionPeriodStatus(period, start, undefined, now, mentorFormPeriodStart))
+    const status = getConfessionPeriodStatus(period, start, slip, now, mentorFormPeriodStart)
     return {
       period,
       slip,
-      status: getConfessionPeriodStatus(period, start, slip, now, mentorFormPeriodStart),
+      status,
+      mentorFormUrl: status === 'mentor-form' ? data.mentorForm?.url : null,
       canUpload: open && (!slip || (slip.uploadedByMe && !slip.reviewedAt)),
       isCurrent: period.start <= now && now < period.end,
     }
@@ -125,7 +127,7 @@ export function StudentConfessionSlips() {
           <EmptyState message="There’s no active academic year yet." />
         ) : (
           <ul className="divide-y divide-line">
-            {rows.map(({ period, status, slip, canUpload, isCurrent }) => {
+            {rows.map(({ period, status, slip, mentorFormUrl, canUpload, isCurrent }) => {
               const key = period.start.toISOString()
               const label = formatConfessionPeriod(period)
               return (
@@ -147,6 +149,11 @@ export function StudentConfessionSlips() {
                     {slip && (
                       <Button asChild variant="ghost" size="sm">
                         <a href={slip.imageUrl} target="_blank" rel="noopener noreferrer" aria-label={`View your ${label} slip`}>View</a>
+                      </Button>
+                    )}
+                    {mentorFormUrl && (
+                      <Button asChild variant="ghost" size="sm">
+                        <a href={mentorFormUrl} target="_blank" rel="noopener noreferrer">View form</a>
                       </Button>
                     )}
                     {canUpload && (

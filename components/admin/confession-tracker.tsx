@@ -56,8 +56,7 @@ interface ConfessionSlip {
 const STATUS_BADGE: Record<ConfessionPeriodStatus, { label: string; tone: Tone | null }> = {
   verified: { label: 'Verified', tone: 'ok' },
   pending: { label: 'Awaiting verification', tone: 'warn' },
-  registration: { label: 'Registration', tone: 'info' },
-  'mentor-form': { label: 'Mentor form', tone: 'info' },
+  'mentor-form': { label: 'Covered by mentor form', tone: 'info' },
   missing: { label: 'Missed', tone: 'bad' },
   due: { label: 'Due', tone: 'warn' },
   upcoming: { label: 'Future', tone: 'neutral' },
@@ -100,15 +99,17 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
     const year = years.find(y => y.id === yearId)
     const periods = year ? getConfessionPeriods(year) : []
     const now = new Date()
-    const mentorFormStudents = new Set(confession?.mentorFormStudentIds)
+    const mentorForms = new Map(confession?.mentorForms.map(form => [form.studentId, form]))
     const slipByKey = new Map((confession?.slips ?? []).map(s => [`${s.studentId}|${new Date(s.periodStart).toISOString()}`, s]))
     return [...(enrollments ?? [])].sort((a, b) => a.student.name.localeCompare(b.student.name)).map(e => {
       const start = getStudentStart({ ...e, academicYear: years.find(y => y.id === e.academicYearId) })
-      const mentorFormPeriodStart = mentorFormStudents.has(e.studentId) ? getMentorFormPeriodStart(periods, start) : undefined
+      const mentorForm = mentorForms.get(e.studentId)
+      const mentorFormPeriodStart = mentorForm ? getMentorFormPeriodStart(periods, start) : undefined
       const cells = periods.map(period => {
         const key = `${e.studentId}|${period.start.toISOString()}`
         const slip = slipByKey.get(key)
-        return { key, period, slip, status: getConfessionPeriodStatus(period, start, slip, now, mentorFormPeriodStart) }
+        const status = getConfessionPeriodStatus(period, start, slip, now, mentorFormPeriodStart)
+        return { key, period, slip, status, mentorFormUrl: status === 'mentor-form' ? mentorForm?.url : null }
       })
       return { enrollment: e, cells, missing: cells.filter(c => c.status === 'missing').length }
     })
@@ -123,7 +124,7 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
   const currentStatus = (r: (typeof rows)[number]) => (currentIndex >= 0 ? r.cells[currentIndex].status : undefined)
   const isCovered = (r: (typeof rows)[number]) => {
     const status = currentStatus(r)
-    return status === 'verified' || status === 'registration' || status === 'mentor-form'
+    return status === 'verified' || status === 'mentor-form'
   }
   const counts = {
     pending: cohortRows.filter((r) => r.cells.some(({ status }) => status === 'pending')).length,
@@ -213,7 +214,7 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
                   {missing > 0 && <div className="text-xs text-bad">{missing} missed</div>}
                 </th>
               )}
-              {cells.map(({ key, period, slip, status }, i) => {
+              {cells.map(({ key, period, slip, status, mentorFormUrl }, i) => {
                 const verifying = !!slip && verifyingSlipId === slip.id
                 const meta = STATUS_BADGE[status]
                 const badge = meta.tone ? <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge> : <span className="text-ink-3">—</span>
@@ -235,6 +236,17 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
                       ) : (
                         badge
                       )}
+                      {mentorFormUrl && (
+                        <a
+                          href={mentorFormUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`View mentor form for ${e.student.name}`}
+                          className="text-xs font-medium text-accent-ink underline"
+                        >
+                          View form
+                        </a>
+                      )}
                       {status === 'pending' && slip && canVerify && (
                         <Button
                           type="button"
@@ -247,7 +259,7 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
                           {verifying ? 'Verifying…' : 'Verify slip'}
                         </Button>
                       )}
-                      {canEdit && status !== 'na' && status !== 'upcoming' && (
+                      {canEdit && status !== 'na' && status !== 'upcoming' && status !== 'mentor-form' && (
                         <>
                           <label className="inline-flex h-7 cursor-pointer items-center rounded-md px-1.5 text-xs font-medium text-accent-ink hover:bg-hover focus-within:outline-2 focus-within:outline-accent-ink">
                             <input
@@ -366,14 +378,14 @@ export function ConfessionTracker({ enrollment, canEdit }: { enrollment?: Confes
       >
         <div className="flex flex-col gap-2 border-b border-line px-4 py-2.5 text-xs text-ink-3">
           <p>
-            The registration or annual mentor form covers the first applicable period. Students or staff can upload a signed
+            The signed approval form or annual mentor submission covers the first applicable period. Students or staff can upload a signed
             confession slip for each remaining two-month period. Open each student upload to review it before verifying.{' '}
             <a href={CONFESSION_SLIP_TEMPLATE_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-accent-ink underline">
               View the blank slip
             </a>
           </p>
           <div className="flex flex-wrap gap-2">
-            {(['verified', 'pending', 'due', 'missing', 'registration', 'mentor-form', 'upcoming'] as const).map((k) => (
+            {(['verified', 'pending', 'due', 'missing', 'mentor-form', 'upcoming'] as const).map((k) => (
               <StatusBadge key={k} tone={STATUS_BADGE[k].tone as Tone}>{STATUS_BADGE[k].label}</StatusBadge>
             ))}
           </div>
