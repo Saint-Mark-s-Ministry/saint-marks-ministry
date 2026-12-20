@@ -35,7 +35,9 @@ it('lets a Prep servant work through multiple pending slips in the selected clas
         academicYearId: 'year', attendanceStartDate: null, enrolledAt: startDate,
       })))
     }
-    if (url === '/api/slips?type=CONFESSION') return Response.json(slips)
+    if (url === '/api/slips?type=CONFESSION&academicYearId=year') {
+      return Response.json({ slips, mentorFormStudentIds: ['one'] })
+    }
     const match = url.match(/^\/api\/slips\/([^/]+)\/review$/)
     const slip = slips.find(item => item.id === match?.[1])
     if (options?.method === 'POST' && slip) {
