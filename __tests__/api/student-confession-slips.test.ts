@@ -3,16 +3,16 @@ import { Prisma, RoleTag, UserRole } from '@prisma/client'
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(), context: vi.fn(), put: vi.fn(), del: vi.fn(),
-  mentorForm: vi.fn(), mentorForms: vi.fn(), enrollment: vi.fn(), year: vi.fn(), slips: vi.fn(), existing: vi.fn(),
+  mentorForms: vi.fn(), formEnrollments: vi.fn(), enrollment: vi.fn(), year: vi.fn(), slips: vi.fn(), existing: vi.fn(),
   create: vi.fn(), updateMany: vi.fn(), replace: vi.fn(),
 }))
 vi.mock('@/lib/auth-helpers', () => ({ requireAuth: mocks.auth }))
 vi.mock('@/lib/authorization', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/authorization')>(), getAuthorizationContext: mocks.context }))
 vi.mock('@vercel/blob', () => ({ put: mocks.put, del: mocks.del }))
 vi.mock('@/lib/prisma', () => ({ prisma: {
-  studentEnrollment: { findUnique: mocks.enrollment },
-  academicYear: { findFirst: mocks.year },
-  annualMentorInformation: { findUnique: mocks.mentorForm, findMany: mocks.mentorForms },
+  studentEnrollment: { findUnique: mocks.enrollment, findMany: mocks.formEnrollments },
+  academicYear: { findFirst: mocks.year, findUnique: mocks.year },
+  annualMentorInformation: { findMany: mocks.mentorForms },
   studentSlip: { findMany: mocks.slips, create: mocks.create, updateMany: mocks.updateMany, updateManyAndReturn: mocks.replace, findUnique: mocks.existing },
 } }))
 import { GET, POST } from '@/app/api/slips/mine/route'
@@ -48,7 +48,8 @@ describe('student confession slips API', () => {
     mocks.context.mockResolvedValue({ roleTags: new Set([RoleTag.SERVANTS_PREP_STUDENT]), disabled: false, readOnly: false })
     mocks.enrollment.mockResolvedValue({ isActive: true, status: 'ACTIVE', attendanceStartDate: null, enrolledAt: new Date('2026-08-01'), academicYear: { startDate: year.startDate } })
     mocks.year.mockResolvedValue(year)
-    mocks.mentorForm.mockResolvedValue(null)
+    mocks.mentorForms.mockResolvedValue([])
+    mocks.formEnrollments.mockResolvedValue([])
     mocks.slips.mockResolvedValue([])
     mocks.existing.mockResolvedValue(null)
     mocks.put.mockResolvedValue({ url: 'https://blob/new.jpg' })
@@ -77,7 +78,7 @@ describe('student confession slips API', () => {
       'http://localhost/api/slips?type=CONFESSION&studentId=student-1&academicYearId=year',
     ))
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ slips: [], mentorFormStudentIds: ['student-1'] })
+    expect(await response.json()).toEqual({ slips: [], mentorForms: [{ studentId: 'student-1', url: null }] })
     expect(mocks.mentorForms).toHaveBeenCalledWith({
       where: { studentId: 'student-1', academicYearId: 'year' },
       select: { studentId: true },
@@ -100,17 +101,38 @@ describe('student confession slips API', () => {
 
   it('credits an existing annual mentor submission for the first period and allows the next slip', async () => {
     mocks.enrollment.mockResolvedValue({ isActive: true, status: 'ACTIVE', enrolledAt: new Date('2025-09-01') })
-    mocks.mentorForm.mockResolvedValue({ id: 'already-submitted' })
+    mocks.mentorForms.mockResolvedValue([{ studentId: 'student-1' }])
 
     const res = await GET()
-    expect(await res.json()).toMatchObject({ hasAnnualMentorForm: true, slips: [] })
-    expect(mocks.mentorForm).toHaveBeenCalledWith({
-      where: { studentId_academicYearId: { studentId: 'student-1', academicYearId: year.id } },
-      select: { id: true },
+    expect(await res.json()).toMatchObject({ mentorForm: { url: null }, slips: [] })
+    expect(mocks.mentorForms).toHaveBeenCalledWith({
+      where: { studentId: 'student-1', academicYearId: year.id },
+      select: { studentId: true },
     })
     expect((await POST(request({ periodStart: '2026-09-01T00:00:00.000Z' }))).status).toBe(400)
     expect(mocks.put).not.toHaveBeenCalled()
     expect((await POST(request())).status).toBe(201)
+  })
+
+  it.each(['application', 'enrollment'] as const)('uses the signed form stored on the %s', async (source) => {
+    const url = 'https://blob/approval-form.pdf'
+    mocks.formEnrollments.mockResolvedValue([{
+      studentId: 'student-1',
+      approvalFormUrl: source === 'enrollment' ? url : null,
+      student: { createdFromRegistration: source === 'application' ? [{ approvalFormUrl: url }] : [] },
+    }])
+    const response = await GET()
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ mentorForm: { url }, slips: [] })
+    expect(mocks.formEnrollments).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ studentId: 'student-1', OR: expect.arrayContaining([{ academicYearId: year.id }]) }),
+    }))
+    expect((await POST(request({ periodStart: '2026-09-01T00:00:00.000Z' }))).status).toBe(400)
+    expect(mocks.put).not.toHaveBeenCalled()
+  })
+
+  it('accepts a slip for the first period when the student has no form', async () => {
+    expect((await POST(request({ periodStart: '2026-09-01T00:00:00.000Z' }))).status).toBe(201)
   })
 
   it('allows a past period that was missed', async () => {
@@ -118,8 +140,8 @@ describe('student confession slips API', () => {
     expect((await POST(request({ periodStart: '2026-09-01T00:00:00.000Z' }))).status).toBe(201)
   })
 
-  it('rejects the registration period, future periods and dates that are not a period start', async () => {
-    for (const periodStart of ['2026-09-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z', 'nope']) {
+  it('rejects future periods and dates that are not a period start', async () => {
+    for (const periodStart of ['2027-01-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z', 'nope']) {
       expect((await POST(request({ periodStart }))).status).toBe(400)
     }
     expect(mocks.put).not.toHaveBeenCalled()
