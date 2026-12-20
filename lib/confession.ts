@@ -4,12 +4,14 @@
  *
  * Periods run in 2-month batches from the first of the academic year's start
  * month (e.g. Sep–Oct, Nov–Dec, …). The period a student joins in is covered
- * by their registration, since their priest signs the registration form.
+ * by their registration. A submitted annual mentor form covers the first
+ * eligible period of the year it belongs to.
  */
 
 export type ConfessionPeriodStatus =
   | 'na'           // before the student joined
   | 'registration' // covered by the registration form
+  | 'mentor-form'  // covered by the annual mentor form
   | 'verified'     // signed slip verified by staff
   | 'pending'      // uploaded by a student, awaiting verification
   | 'missing'      // period ended with no slip
@@ -47,14 +49,21 @@ export function getStudentStart(enrollment: {
   return new Date(enrollment.attendanceStartDate ?? enrollment.academicYear?.startDate ?? enrollment.enrolledAt)
 }
 
+/** A form covers the first period the student was enrolled for in its academic year. */
+export function getMentorFormPeriodStart(periods: ConfessionPeriod[], studentStart: Date): number | undefined {
+  return periods.find(period => studentStart < period.end)?.start.getTime()
+}
+
 export function getConfessionPeriodStatus(
   period: ConfessionPeriod,
   studentStart: Date,
   slip: { reviewedAt: string | Date | null } | undefined,
-  now: Date = new Date()
+  now: Date = new Date(),
+  mentorFormPeriodStart?: number,
 ): ConfessionPeriodStatus {
   if (slip) return slip.reviewedAt ? 'verified' : 'pending'
   if (period.end <= studentStart) return 'na'
+  if (period.start <= now && period.start.getTime() === mentorFormPeriodStart) return 'mentor-form'
   if (period.start <= studentStart) return 'registration'
   if (period.start > now) return 'upcoming'
   return period.end <= now ? 'missing' : 'due'
@@ -77,7 +86,7 @@ export const CONFESSION_SLIP_TEMPLATE_URL =
 /**
  * Whether a student may upload their own slip for a period, judged by the
  * period's status *ignoring* any slip already on file: only a period that is
- * open now or already ended. The registration-covered period, periods before
+ * open now or already ended. Periods covered by a form, periods before
  * they joined, and future periods need no slip. Replacing an existing slip is
  * decided separately (students may replace their own uploads while pending).
  */

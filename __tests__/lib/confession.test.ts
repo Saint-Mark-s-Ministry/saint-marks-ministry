@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getConfessionPeriods, getConfessionPeriodStatus, getStudentStart, formatConfessionPeriod, canStudentUploadConfessionSlip, CONFESSION_SLIP_TEMPLATE_URL } from '@/lib/confession'
+import { getConfessionPeriods, getConfessionPeriodStatus, getMentorFormPeriodStart, getStudentStart, formatConfessionPeriod, canStudentUploadConfessionSlip, CONFESSION_SLIP_TEMPLATE_URL } from '@/lib/confession'
 
 const year = { startDate: '2025-09-01T00:00:00.000Z', endDate: '2026-06-30T00:00:00.000Z' }
 
@@ -42,6 +42,19 @@ describe('confession periods', () => {
     expect(getConfessionPeriodStatus(novDec, start, undefined, now)).toBe('missing')
   })
 
+  it('credits a mentor form for the first eligible period and keeps separately recorded slips', () => {
+    const periods = getConfessionPeriods(year)
+    const [sepOct, novDec, janFeb] = periods
+    const start = new Date('2025-11-15')
+    const now = new Date('2026-04-01')
+    const covered = getMentorFormPeriodStart(periods, start)
+
+    expect(getConfessionPeriodStatus(sepOct, start, undefined, now, covered)).toBe('na')
+    expect(getConfessionPeriodStatus(novDec, start, undefined, now, covered)).toBe('mentor-form')
+    expect(getConfessionPeriodStatus(novDec, start, { reviewedAt: now }, now, covered)).toBe('verified')
+    expect(getConfessionPeriodStatus(janFeb, start, undefined, now, covered)).toBe('missing')
+  })
+
   it('gives a second-year student no registration period in their second year', () => {
     const start = getStudentStart({ academicYear: { startDate: '2024-09-01' }, enrolledAt: '2024-08-01' })
     const [sepOct] = getConfessionPeriods(year)
@@ -53,7 +66,7 @@ describe('student confession uploads', () => {
   it('lets students upload only for open or ended periods', () => {
     expect(canStudentUploadConfessionSlip('due')).toBe(true)
     expect(canStudentUploadConfessionSlip('missing')).toBe(true)
-    for (const status of ['registration', 'upcoming', 'na', 'pending', 'verified'] as const) {
+    for (const status of ['registration', 'mentor-form', 'upcoming', 'na', 'pending', 'verified'] as const) {
       expect(canStudentUploadConfessionSlip(status)).toBe(false)
     }
   })
