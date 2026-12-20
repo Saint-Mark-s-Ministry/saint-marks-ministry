@@ -373,7 +373,7 @@ function SundaySchoolChildrenContent() {
                     { value: 'first', label: 'Sort by first name' },
                   ]}
                 />
-                <label className="hidden min-h-11 items-center gap-2 text-[13px] text-ink-2 md:flex md:min-h-8">
+                <label className="flex min-h-11 shrink-0 items-center gap-2 text-[13px] text-ink-2 md:min-h-8">
                   <input type="checkbox" checked={groupByGender} onChange={(event) => setGroupByGender(event.target.checked)} className="size-4 accent-brand" />
                   Group by gender
                 </label>
