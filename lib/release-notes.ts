@@ -14,8 +14,34 @@ export interface ReleaseNote {
   }
 }
 
-// Confirm this entry's date when the weekly release is deployed.
 export const releaseNotes: ReleaseNote[] = [
+  {
+    id: '2026-12-18',
+    date: '2026-12-18',
+    title: 'Push notification choices and Servants Prep attendance fixes',
+    summary: 'Choose which alerts reach your devices and find rescheduled Servants Prep lessons when it’s time for roll call.',
+    changes: {
+      new: [
+        'Open My account → Push notifications, or use the settings button in the notification bell, to choose topics such as attendance summaries, exam updates, and Sunday School reminders. Updates are still available in the portal bell.',
+      ],
+      fixed: [
+        'Servants Prep Attendance lists lessons by their scheduled date, so rescheduled lessons appear in the correct academic year.',
+        'Mentors receive one attendance summary per lesson, even if roll call is finished more than once.',
+      ],
+    },
+  },
+  {
+    id: '2026-12-03',
+    date: '2026-12-03',
+    title: 'Student confession slip uploads',
+    summary: 'Servants Prep students can submit their signed slips from their Confession page and see when staff verify them.',
+    changes: {
+      new: [
+        'Students can upload a photo or PDF of a signed confession slip and replace their submission until it is verified.',
+        'Servants Prep staff can filter the Confession Tracker to find slips awaiting verification, review the uploaded file, and mark it verified.',
+      ],
+    },
+  },
   {
     id: '2026-11-14',
     date: '2026-11-14',
