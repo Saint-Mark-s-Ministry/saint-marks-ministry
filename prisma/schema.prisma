@@ -1616,6 +1616,19 @@ model InviteCode {
   @@index([expiresAt])
 }
 
+model Retreat {
+  id           String   @id @default(cuid())
+  title        String
+  location     String?
+  startsOn     DateTime? @db.Date
+  endsOn       DateTime? @db.Date
+  opensOn      DateTime? @db.Date
+  closesOn     DateTime? @db.Date
+  registrations RetreatRegistration[]
+
+  @@index([startsOn])
+}
+
 model RetreatRegistration {
   retreatKey                String
   userId                    String
@@ -1635,6 +1648,8 @@ model RetreatRegistration {
   attendeeRole              String?
   attended                  Boolean?
   user                      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  retreat                    Retreat @relation(fields: [retreatKey], references: [id], onDelete: Restrict)
 
   @@id([retreatKey, userId])
   @@index([userId])

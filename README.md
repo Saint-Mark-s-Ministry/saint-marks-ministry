@@ -284,9 +284,14 @@ from its URL and set `RETREAT_SHEETS_SERVICE_ACCOUNT_JSON` to the service
 account credentials in the deployment's secret settings. Use a separate sheet
 for any test deployment.
 
-The portal refreshes columns A–O of the `Registrations` tab after each signup
+Prep staff can schedule retreats and set an inclusive registration window.
+The dates follow the church's Eastern time zone. Student signup opens and
+closes automatically, and each retreat has its own portal roster.
+
+The portal refreshes columns A–P of the `Registrations` tab after each signup
 or staff roster update and reconciles the roster daily using `CRON_SECRET`.
-Edit roster fields in the portal. Keep additional notes and calculations on a
+The Retreat column identifies the event for each row. Edit roster fields in the
+portal. Keep additional notes and calculations on a
 separate tab. Permission-slip links use the deployment's `APP_URL` (or
 `NEXTAUTH_URL`) and require an authorized portal session. The portal still
 records signups when Google Sheets is unavailable.

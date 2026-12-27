@@ -1,13 +1,13 @@
 import { sign } from 'node:crypto'
 import { prisma } from '@/lib/prisma'
-import { defaultRetreatAttendeeRole, retreatSlipPath, SERVANTS_PREP_RETREAT_KEY } from '@/lib/retreat-registration'
+import { defaultRetreatAttendeeRole, retreatSlipPath } from '@/lib/retreat-registration'
 
 const tokenUrl = 'https://oauth2.googleapis.com/token'
 const registrationsTab = 'Registrations'
 const rosterHeaders = [
   'Registered at (UTC)', 'Full name', 'Email', 'Phone Number', 'Signed permission slip',
   'Shirt Size', 'Sweater/Crewneck Size', 'Column 14', 'Paid', 'Amount', 'Who', 'How',
-  'Cabin assignment', 'Servant/Student', 'Attendance',
+  'Cabin assignment', 'Servant/Student', 'Attendance', 'Retreat',
 ]
 
 async function getAccessToken(credentialsJson: string) {
@@ -57,13 +57,13 @@ export async function syncRetreatRegistrationsToSheets() {
     await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(710231002)`
     const [registrations, metadata] = await Promise.all([
       tx.retreatRegistration.findMany({
-        where: { retreatKey: SERVANTS_PREP_RETREAT_KEY },
-        orderBy: [{ registeredAt: 'asc' }, { userId: 'asc' }],
+        orderBy: [{ registeredAt: 'asc' }, { retreatKey: 'asc' }, { userId: 'asc' }],
         select: {
-          userId: true, registeredAt: true, fullName: true, phone: true, shirtSize: true, crewneckSize: true,
+          retreatKey: true, userId: true, registeredAt: true, fullName: true, phone: true, shirtSize: true, crewneckSize: true,
           permissionSlipContentType: true, trackingCheckbox: true, paid: true, paymentAmount: true,
           paymentReceivedBy: true, paymentMethod: true, cabinAssignment: true, attendeeRole: true, attended: true,
           user: { select: { name: true, email: true, role: true } },
+          retreat: { select: { title: true, startsOn: true } },
         },
       }),
       fetch(`${url}?fields=sheets(properties(sheetId,title,gridProperties(rowCount)))`, {
@@ -83,10 +83,13 @@ export async function syncRetreatRegistrationsToSheets() {
       rosterHeaders,
       ...registrations.map((entry) => [
         entry.registeredAt.toISOString(), entry.fullName || entry.user.name, entry.user.email,
-        entry.phone, entry.permissionSlipContentType && appUrl ? new URL(retreatSlipPath(entry.userId), appUrl).href : null,
+        entry.phone, entry.permissionSlipContentType && appUrl ? new URL(retreatSlipPath(entry.retreatKey, entry.userId), appUrl).href : null,
         entry.shirtSize, entry.crewneckSize, entry.trackingCheckbox, entry.paid, entry.paymentAmount?.toNumber(),
         entry.paymentReceivedBy, entry.paymentMethod, entry.cabinAssignment,
         entry.attendeeRole || defaultRetreatAttendeeRole(entry.user.role), entry.attended,
+        entry.retreat.startsOn
+          ? `${entry.retreat.title} (${entry.retreat.startsOn.toISOString().slice(0, 10)})`
+          : entry.retreat.title,
       ]),
     ]
     const rows = values.map((row) => ({

@@ -2,14 +2,16 @@ import { NextResponse } from 'next/server'
 import { handleApiError } from '@/lib/api-utils'
 import { blobUploadExtension } from '@/lib/blob-upload'
 import { prisma } from '@/lib/prisma'
-import { SERVANTS_PREP_RETREAT_KEY as retreatKey } from '@/lib/retreat-registration'
 import { getRetreatViewer } from '@/lib/retreat-registration-access'
 
 export async function GET(request: Request) {
   try {
     const viewer = await getRetreatViewer()
     if ('error' in viewer) return NextResponse.json({ error: viewer.error }, { status: viewer.status })
-    const userId = new URL(request.url).searchParams.get('userId') || viewer.user.id
+    const params = new URL(request.url).searchParams
+    const userId = params.get('userId') || viewer.user.id
+    // Older roster links point to the original, now unscheduled retreat.
+    const retreatKey = params.get('retreatKey') || 'servants-prep-retreat'
     if (!viewer.canManageRoster && userId !== viewer.user.id) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }

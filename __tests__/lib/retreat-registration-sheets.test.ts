@@ -41,6 +41,8 @@ describe('retreat registration Sheets sync', () => {
 
     vi.stubEnv('APP_URL', 'https://portal.example.test')
     tx.retreatRegistration.findMany.mockResolvedValue([{
+      retreatKey: 'spring-retreat',
+      retreat: { title: 'Spring retreat', startsOn: new Date('2027-03-12T00:00:00Z') },
       userId: 'student-1',
       registeredAt: new Date('2026-12-27T04:00:00Z'),
       fullName: '=example',
@@ -87,18 +89,18 @@ describe('retreat registration Sheets sync', () => {
       { appendDimension: { sheetId: 42, dimension: 'ROWS', length: 1 } },
       {
         updateCells: {
-          range: { sheetId: 42, startRowIndex: 0, startColumnIndex: 0, endColumnIndex: 15 },
+          range: { sheetId: 42, startRowIndex: 0, startColumnIndex: 0, endColumnIndex: 16 },
           fields: 'userEnteredValue',
           rows: [
             { values: [
               'Registered at (UTC)', 'Full name', 'Email', 'Phone Number', 'Signed permission slip',
               'Shirt Size', 'Sweater/Crewneck Size', 'Column 14', 'Paid', 'Amount', 'Who', 'How',
-              'Cabin assignment', 'Servant/Student', 'Attendance',
+              'Cabin assignment', 'Servant/Student', 'Attendance', 'Retreat',
             ].map(stringValue => ({ userEnteredValue: { stringValue } })) },
             { values: [
               '2026-12-27T04:00:00.000Z', '=example', 'attendee@example.test', '555-123-4567',
-              'https://portal.example.test/api/retreat-registration/permission-slip?userId=student-1',
-              'S', 'M', false, 'Yes', 140.50, 'Treasurer', 'Cash', 'A', 'Student', true,
+              'https://portal.example.test/api/retreat-registration/permission-slip?retreatKey=spring-retreat&userId=student-1',
+              'S', 'M', false, 'Yes', 140.50, 'Treasurer', 'Cash', 'A', 'Student', true, 'Spring retreat (2027-03-12)',
             ].map(value => ({
               userEnteredValue: typeof value === 'boolean' ? { boolValue: value }
                 : typeof value === 'number' ? { numberValue: value } : { stringValue: value },

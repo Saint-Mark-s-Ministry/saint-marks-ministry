@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { CheckCircle2 } from 'lucide-react'
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { PageHeader } from '@/components/ds/page-header'
 import { Panel } from '@/components/ds/panel'
@@ -8,9 +9,12 @@ import { prisma } from '@/lib/prisma'
 import { getRetreatViewer } from '@/lib/retreat-registration-access'
 import {
   defaultRetreatAttendeeRole, retreatSlipPath, RETREAT_ATTENDEE_ROLES, RETREAT_REGISTRATION_API,
-  RETREAT_SIZES, RETREAT_SLIP_TYPES, SERVANTS_PREP_RETREAT_KEY as retreatKey,
+  RETREAT_SIZES, RETREAT_SLIP_TYPES,
 } from '@/lib/retreat-registration'
+import { canAddRetreatSlip, retreatCalendarDay, retreatRegistrationStatus } from '@/lib/retreat-schedule'
+import { formatDateUTC } from '@/lib/utils'
 import { RetreatForm } from './retreat-form'
+import { RetreatScheduleForm } from './retreat-schedule-form'
 
 export const metadata: Metadata = {
   title: 'Retreat registration | Servants Prep',
@@ -32,7 +36,26 @@ function SizeField({ name, label, value }: { name: string; label: string; value?
   )
 }
 
-export default async function RetreatPage() {
+const statusLabel = {
+  unscheduled: 'Unscheduled',
+  upcoming: 'Registration scheduled',
+  open: 'Registration open',
+  closed: 'Registration closed',
+}
+
+function PermissionSlipField({ required = false }: { required?: boolean }) {
+  return (
+    <label className={`${fieldClassName} sm:col-span-2`}>
+      Upload your signed permission slip
+      <Input type="file" name="permissionSlip" accept={RETREAT_SLIP_TYPES.join(',')} required={required} />
+      <span className="text-xs font-normal text-ink-3">
+        {required ? '' : 'You can upload it later. '}PDF, JPG, or PNG up to 4 MB.
+      </span>
+    </label>
+  )
+}
+
+export default async function RetreatPage({ searchParams }: { searchParams: Promise<{ retreat?: string | string[] }> }) {
   const viewer = await getRetreatViewer()
   if ('error' in viewer) {
     if (viewer.status === 401) redirect('/login')
@@ -40,13 +63,27 @@ export default async function RetreatPage() {
     redirect('/dashboard')
   }
   const { user, canManageRoster, canRegister, readOnly } = viewer
+  const today = retreatCalendarDay()
+  const { retreat: selectedKey } = await searchParams
+  const retreats = await prisma.retreat.findMany({
+    where: canManageRoster ? undefined : {
+      OR: [{ startsOn: { gte: today } }, { registrations: { some: { userId: user.id } } }],
+    },
+    orderBy: [{ startsOn: 'asc' }, { id: 'asc' }],
+  })
+  const retreat = retreats.find(event => event.id === selectedKey)
+    ?? retreats.find(event => retreatRegistrationStatus(event, today) === 'open')
+    ?? retreats.find(event => event.startsOn && event.startsOn >= today)
+    ?? retreats.at(-1)
+  const retreatKey = retreat?.id
+  const status = retreat ? retreatRegistrationStatus(retreat, today) : 'unscheduled'
   const [registration, profile, attendees] = await Promise.all([
-    canRegister ? prisma.retreatRegistration.findUnique({
+    canRegister && retreatKey ? prisma.retreatRegistration.findUnique({
         where: { retreatKey_userId: { retreatKey, userId: user.id } },
         select: { fullName: true, phone: true, shirtSize: true, crewneckSize: true, permissionSlipContentType: true },
       }) : null,
-    canRegister ? prisma.user.findUnique({ where: { id: user.id }, select: { phone: true } }) : null,
-    canManageRoster
+    canRegister && retreatKey && status === 'open' ? prisma.user.findUnique({ where: { id: user.id }, select: { phone: true } }) : null,
+    canManageRoster && retreatKey
       ? prisma.retreatRegistration.findMany({
           where: { retreatKey },
           orderBy: [{ registeredAt: 'asc' }, { userId: 'asc' }],
@@ -62,8 +99,53 @@ export default async function RetreatPage() {
 
   return (
     <div className="content-reveal mx-auto flex w-full max-w-3xl flex-col gap-5">
-      <PageHeader title="Servants Prep Retreat" />
-      {canRegister && <Panel title="Your registration" bodyClassName="flex flex-col gap-4 p-4 sm:p-5">
+      <PageHeader title="Servants Prep Retreats" />
+      {canManageRoster && !readOnly && (
+        <Panel bodyClassName="p-4">
+          <details open={retreats.length === 0}>
+            <summary className="w-fit cursor-pointer text-sm font-semibold text-ink">Schedule a retreat</summary>
+            <div className="mt-4"><RetreatScheduleForm /></div>
+          </details>
+        </Panel>
+      )}
+      {retreats.length > 1 && (
+        <nav aria-label="Retreats" className="flex flex-wrap gap-2">
+          {retreats.map(event => (
+            <Link
+              key={event.id}
+              href={{ pathname: '/dashboard/retreat', query: { retreat: event.id } }}
+              aria-current={event.id === retreatKey ? 'page' : undefined}
+              className="rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink hover:bg-hover aria-[current=page]:border-brand aria-[current=page]:font-semibold"
+            >
+              {event.title}{event.startsOn && ` · ${formatDateUTC(event.startsOn, { weekday: undefined })}`}
+            </Link>
+          ))}
+        </nav>
+      )}
+      {retreat && (
+        <Panel title={retreat.title} description={statusLabel[status]} bodyClassName="flex flex-col gap-3 p-4">
+          {retreat.startsOn && retreat.endsOn && (
+            <p className="text-sm text-ink-2">
+              {formatDateUTC(retreat.startsOn)}
+              {retreat.startsOn.getTime() !== retreat.endsOn.getTime() && ` – ${formatDateUTC(retreat.endsOn)}`}
+              {retreat.location && ` · ${retreat.location}`}
+            </p>
+          )}
+          {retreat.opensOn && retreat.closesOn && (
+            <p className="text-sm text-ink-2">
+              Registration dates {formatDateUTC(retreat.opensOn)} – {formatDateUTC(retreat.closesOn)} (Eastern time)
+            </p>
+          )}
+          {canManageRoster && !readOnly && (
+            <details>
+              <summary className="mb-3 w-fit cursor-pointer text-sm text-accent-ink">Edit schedule</summary>
+              <RetreatScheduleForm key={retreat.id} retreat={retreat} />
+            </details>
+          )}
+        </Panel>
+      )}
+      {!retreat && <Panel bodyClassName="p-4"><p className="text-sm text-ink-2">No retreats are scheduled.</p></Panel>}
+      {canRegister && retreat && <Panel title="Your registration" bodyClassName="flex flex-col gap-4 p-4 sm:p-5">
         <p className="text-sm text-ink-2">To attend, submit your Servants Prep application and upload a signed permission slip.</p>
         {registration?.permissionSlipContentType ? (
           <div className="flex flex-col gap-3">
@@ -71,16 +153,31 @@ export default async function RetreatPage() {
               <CheckCircle2 className="size-5 shrink-0" aria-hidden />
               You’re registered for the retreat.
             </div>
-            <a href={retreatSlipPath(user.id)} className="w-fit text-sm text-accent-ink underline">Download your permission slip</a>
+            <a href={retreatSlipPath(retreat.id, user.id)} className="w-fit text-sm text-accent-ink underline">Download your permission slip</a>
           </div>
         ) : readOnly ? (
           <p className="text-sm text-ink-3">Registration is unavailable in View as mode.</p>
+        ) : status !== 'open' ? (
+          registration?.fullName ? (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-ink-2">Your signup is saved. Your permission slip is pending.</p>
+              {status === 'closed' && canAddRetreatSlip(retreat, today) && (
+                <RetreatForm key={retreat.id} action={RETREAT_REGISTRATION_API} label="Save permission slip">
+                  <input type="hidden" name="retreatKey" value={retreat.id} />
+                  <PermissionSlipField required />
+                </RetreatForm>
+              )}
+            </div>
+          ) : (
+            <p className="text-sm text-ink-2">{status === 'upcoming' ? 'You can sign up when registration opens.' : 'Registration is closed.'}</p>
+          )
         ) : (
           <>
             {registration && <p className="text-sm text-ink-2">{registration.fullName
               ? 'Your signup is saved. Add your signed permission slip before the retreat.'
               : 'Complete the remaining details for your existing signup.'}</p>}
-            <RetreatForm action={RETREAT_REGISTRATION_API} label={registration?.fullName ? 'Update registration' : 'Register for the retreat'}>
+            <RetreatForm key={retreat.id} action={RETREAT_REGISTRATION_API} label={registration?.fullName ? 'Update registration' : 'Register for the retreat'}>
+              <input type="hidden" name="retreatKey" value={retreat.id} />
               <label className={fieldClassName}>
                 Full name
                 <Input name="fullName" autoComplete="name" defaultValue={registration?.fullName || user.name || ''} maxLength={160} required />
@@ -89,19 +186,15 @@ export default async function RetreatPage() {
                 Phone number
                 <Input name="phone" type="tel" autoComplete="tel" defaultValue={registration?.phone || profile?.phone || ''} maxLength={40} required />
               </label>
-              <label className={`${fieldClassName} sm:col-span-2`}>
-                Upload your signed permission slip
-                <Input type="file" name="permissionSlip" accept={RETREAT_SLIP_TYPES.join(',')} />
-                <span className="text-xs font-normal text-ink-3">You can upload it later. PDF, JPG, or PNG up to 4 MB.</span>
-              </label>
+              <PermissionSlipField />
               <SizeField name="shirtSize" label="Shirt size" value={registration?.shirtSize} />
               <SizeField name="crewneckSize" label="Sweater/crewneck size" value={registration?.crewneckSize} />
             </RetreatForm>
           </>
         )}
       </Panel>}
-      {canManageRoster && (
-        <Panel title="Attendees" description={`${attendees.length} registered`} bodyClassName="px-4">
+      {canManageRoster && retreat && (
+        <Panel key={retreat.id} title="Attendees" description={`${attendees.length} registered`} bodyClassName="px-4">
           {attendees.length === 0 ? (
             <p className="py-4 text-sm text-ink-3">No registrations yet.</p>
           ) : (
@@ -116,7 +209,7 @@ export default async function RetreatPage() {
                         <p className="text-ink-3">{[attendee.user.email, attendee.phone].filter(Boolean).join(' · ')}</p>
                         <p className="text-ink-2">Shirt {attendee.shirtSize || 'pending'} · Sweater/crewneck {attendee.crewneckSize || 'pending'}</p>
                         {attendee.permissionSlipContentType ? (
-                          <a href={retreatSlipPath(attendee.userId)} className="w-fit text-accent-ink underline">Download permission slip</a>
+                          <a href={retreatSlipPath(retreat.id, attendee.userId)} className="w-fit text-accent-ink underline">Download permission slip</a>
                         ) : <p className="text-ink-3">Permission slip pending</p>}
                         {readOnly ? (
                           <dl className="grid gap-2 sm:grid-cols-2">
@@ -131,6 +224,7 @@ export default async function RetreatPage() {
                           </dl>
                         ) : (
                           <RetreatForm action={`${RETREAT_REGISTRATION_API}/roster`} label="Save attendee details">
+                            <input type="hidden" name="retreatKey" value={retreat.id} />
                             <input type="hidden" name="userId" value={attendee.userId} />
                             <label className={fieldClassName}>Paid<Input name="paid" maxLength={120} defaultValue={attendee.paid ?? ''} /></label>
                             <label className={fieldClassName}>Amount<Input name="paymentAmount" type="number" min="0" max="99999999.99" step="0.01" defaultValue={attendee.paymentAmount?.toFixed(2) ?? ''} /></label>

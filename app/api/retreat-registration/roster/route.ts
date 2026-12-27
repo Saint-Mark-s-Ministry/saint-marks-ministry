@@ -1,7 +1,7 @@
 import { after, NextResponse } from 'next/server'
 import { handleApiError } from '@/lib/api-utils'
 import { prisma } from '@/lib/prisma'
-import { RETREAT_ATTENDEE_ROLES, SERVANTS_PREP_RETREAT_KEY as retreatKey } from '@/lib/retreat-registration'
+import { RETREAT_ATTENDEE_ROLES } from '@/lib/retreat-registration'
 import { getRetreatViewer } from '@/lib/retreat-registration-access'
 import { scheduleRetreatSheetSync } from '@/lib/retreat-registration-sheets'
 
@@ -14,13 +14,14 @@ export async function POST(request: Request) {
     const form = await request.formData().catch(() => null)
     if (!form) return NextResponse.json({ error: 'Invalid roster update.' }, { status: 400 })
     const userId = form.get('userId')
+    const retreatKey = form.get('retreatKey')
     const amount = String(form.get('paymentAmount') ?? '').trim()
     const attendeeRole = RETREAT_ATTENDEE_ROLES.find(role => role === form.get('attendeeRole'))
     const paid = String(form.get('paid') ?? '').trim()
     const paymentReceivedBy = String(form.get('paymentReceivedBy') ?? '').trim()
     const paymentMethod = String(form.get('paymentMethod') ?? '').trim()
     const cabinAssignment = String(form.get('cabinAssignment') ?? '').trim()
-    if (typeof userId !== 'string' || !userId || !attendeeRole ||
+    if (typeof userId !== 'string' || !userId || typeof retreatKey !== 'string' || !retreatKey || !attendeeRole ||
         (amount && !/^\d{1,8}(?:\.\d{1,2})?$/.test(amount)) ||
         [paid, paymentReceivedBy, paymentMethod, cabinAssignment].some(value => value.length > 120)) {
       return NextResponse.json({ error: 'Check the role, amount, and text fields.' }, { status: 400 })
