@@ -394,6 +394,9 @@ model User {
   mutedPushCategories MutedPushCategory[]
   prepAttendanceNotices PrepAttendanceNotice[]
 
+  // Servants Prep retreat registrations
+  retreatRegistrations RetreatRegistration[]
+
   // Additive identity/authorization foundation. These relations become the
   // source of truth only after the compatibility backfill is reconciled.
   roleAssignments        UserRoleAssignment[]         @relation("RoleAssignmentUser")
@@ -1611,6 +1614,30 @@ model InviteCode {
   @@index([code])
   @@index([isActive])
   @@index([expiresAt])
+}
+
+model RetreatRegistration {
+  retreatKey                String
+  userId                    String
+  registeredAt              DateTime @default(now())
+  fullName                  String?
+  phone                     String?
+  shirtSize                 String?
+  crewneckSize              String?
+  permissionSlip            Bytes?
+  permissionSlipContentType String?
+  trackingCheckbox          Boolean?
+  paid                      String?
+  paymentAmount             Decimal? @db.Decimal(10, 2)
+  paymentReceivedBy         String?
+  paymentMethod             String?
+  cabinAssignment           String?
+  attendeeRole              String?
+  attended                  Boolean?
+  user                      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([retreatKey, userId])
+  @@index([userId])
 }
 
 model RegistrationSubmission {

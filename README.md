@@ -275,6 +275,22 @@ Optional account features:
 Production email delivery is live by default. Local and preview delivery is
 restricted to the allowlist unless explicitly configured for live delivery.
 
+### Retreat registration spreadsheet
+
+To mirror portal signups to Google Sheets, enable the Sheets API in the
+service account's Google Cloud project and give that account Editor access to
+the response spreadsheet. Set `RETREAT_REGISTRATION_SPREADSHEET_ID` to the ID
+from its URL and set `RETREAT_SHEETS_SERVICE_ACCOUNT_JSON` to the service
+account credentials in the deployment's secret settings. Use a separate sheet
+for any test deployment.
+
+The portal refreshes columns A–O of the `Registrations` tab after each signup
+or staff roster update and reconciles the roster daily using `CRON_SECRET`.
+Edit roster fields in the portal. Keep additional notes and calculations on a
+separate tab. Permission-slip links use the deployment's `APP_URL` (or
+`NEXTAUTH_URL`) and require an authorized portal session. The portal still
+records signups when Google Sheets is unavailable.
+
 ## Commands
 
 ```bash

@@ -7,6 +7,7 @@ import {
   BookOpenText,
   ContactRound,
   CalendarCheck,
+  CalendarDays,
   ChartLine,
   ClipboardCheck,
   ClipboardList,
@@ -56,6 +57,12 @@ export type Ministry = 'prep' | 'sunday-school'
 
 /** The Katameros and Synaxarium (Coptic IO): reference content for every role, in both ministries. */
 export const DAILY_READINGS_HREF = '/dashboard/readings'
+
+const RETREAT_NAV_ITEM: NavItem = {
+  href: '/dashboard/retreat',
+  label: 'Retreat registration',
+  icon: CalendarDays,
+}
 
 export interface NavItem {
   href: string
@@ -153,6 +160,7 @@ function prepAdminNav(role: UserRole): NavGroup[] {
   if (canManageAllUsers(role)) people.push({ href: '/dashboard/admin/users', label: 'Users', icon: UserCog })
 
   const workspace: NavItem[] = [
+    RETREAT_NAV_ITEM,
     { href: '/dashboard/files', label: 'Files', icon: Folder },
     { href: '/dashboard/admin/feedback', label: 'Feedback', icon: MessageSquare },
   ]
@@ -259,6 +267,7 @@ function ministryNavigationFor(user: NavUser, ministry: Ministry): NavGroup[] {
             { href: '/dashboard/student/exams', label: 'Live Exam', icon: CalendarCheck },
             { href: '/dashboard/student/makeup-exams', label: 'Makeup exams', icon: CalendarCheck },
             { href: '/dashboard/student/confession', label: 'Confession', icon: Cross },
+            RETREAT_NAV_ITEM,
             { href: '/dashboard/files', label: 'Files', icon: Folder, tab: true },
           ],
         },
