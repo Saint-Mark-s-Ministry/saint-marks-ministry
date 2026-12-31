@@ -52,9 +52,9 @@ export async function POST(request: Request) {
     }
 
     const slipData = uploadedSlip && slipType ? {
-        permissionSlip: new Uint8Array(await uploadedSlip.arrayBuffer()),
-        permissionSlipContentType: slipType,
-      } : null
+      permissionSlip: new Uint8Array(await uploadedSlip.arrayBuffer()),
+      permissionSlipContentType: slipType,
+    } : null
     const validContact = fullName && fullName.length <= 160 && normalizePhoneForDialing(phone) && phone.length <= 40
     const userId = viewer.user.id
     const saved = await prisma.$transaction(async (tx) => {
@@ -73,6 +73,7 @@ export async function POST(request: Request) {
         })
         return completed.count ? 'saved' : 'closed'
       }
+      if (!slipData) return 'missing-slip'
       if (!validContact || !shirtSize || !crewneckSize) return 'invalid'
       const booking = { fullName, phone, shirtSize, crewneckSize, ...slipData }
       const created = await tx.retreatRegistration.createMany({
@@ -87,6 +88,7 @@ export async function POST(request: Request) {
     })
     if (saved === 'missing') return NextResponse.json({ error: 'Retreat not found.' }, { status: 404 })
     if (saved === 'closed') return NextResponse.json({ error: 'Registration for this retreat is closed.' }, { status: 409 })
+    if (saved === 'missing-slip') return NextResponse.json({ error: 'Upload your signed permission slip to register.' }, { status: 400 })
     if (saved === 'invalid') return NextResponse.json({ error: 'Enter a full name, phone number, and both clothing sizes.' }, { status: 400 })
     if (saved === 'saved') after(scheduleRetreatSheetSync)
     return NextResponse.json({ success: true })

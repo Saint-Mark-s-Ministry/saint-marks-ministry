@@ -45,13 +45,13 @@ const statusLabel = {
   closed: 'Registration closed',
 }
 
-function PermissionSlipField({ required = false }: { required?: boolean }) {
+function PermissionSlipField() {
   return (
     <label className={`${fieldClassName} sm:col-span-2`}>
-      Upload your signed permission slip
-      <Input type="file" name="permissionSlip" accept={RETREAT_SLIP_TYPES.join(',')} required={required} />
+      Upload your signed permission slip (required)
+      <Input type="file" name="permissionSlip" accept={RETREAT_SLIP_TYPES.join(',')} required />
       <span className="text-xs font-normal text-ink-3">
-        {required ? '' : 'You can upload it later. '}PDF, JPG, or PNG up to 4 MB.
+        PDF, JPG, or PNG up to 4 MB.
       </span>
     </label>
   )
@@ -175,7 +175,7 @@ export default async function RetreatPage({ searchParams }: { searchParams: Prom
               {status === 'closed' && canAddRetreatSlip(retreat, today) && (
                 <RetreatForm key={retreat.id} action={RETREAT_REGISTRATION_API} label="Save permission slip">
                   <input type="hidden" name="retreatKey" value={retreat.id} />
-                  <PermissionSlipField required />
+                  <PermissionSlipField />
                 </RetreatForm>
               )}
             </div>
@@ -185,7 +185,7 @@ export default async function RetreatPage({ searchParams }: { searchParams: Prom
         ) : (
           <>
             {registration && <p className="text-sm text-ink-2">{registration.fullName
-              ? 'Your signup is saved. Add your signed permission slip before the retreat.'
+              ? 'Your signup is saved. Upload your signed permission slip to complete registration.'
               : 'Complete the remaining details for your existing signup.'}</p>}
             <RetreatForm key={retreat.id} action={RETREAT_REGISTRATION_API} label={registration?.fullName ? 'Update registration' : 'Register for the retreat'}>
               <input type="hidden" name="retreatKey" value={retreat.id} />
