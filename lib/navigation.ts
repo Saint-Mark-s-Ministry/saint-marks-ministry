@@ -7,7 +7,6 @@ import {
   BookOpenText,
   ContactRound,
   CalendarCheck,
-  CalendarDays,
   ChartLine,
   ClipboardCheck,
   ClipboardList,
@@ -27,6 +26,7 @@ import {
   School,
   Settings,
   SlidersHorizontal,
+  Tent,
   UserCheck,
   UserCog,
   UserPlus,
@@ -61,7 +61,7 @@ export const DAILY_READINGS_HREF = '/dashboard/readings'
 const RETREAT_NAV_ITEM: NavItem = {
   href: '/dashboard/retreat',
   label: 'Retreat registration',
-  icon: CalendarDays,
+  icon: Tent,
 }
 
 export interface NavItem {
@@ -85,6 +85,7 @@ export interface NavGroup {
 }
 
 export interface NavUser extends DashboardUser {
+  retreatAvailable?: boolean
   canAccessContactBook?: boolean
   isAsyncStudent?: boolean
   sundaySchool?: { hasAccess: boolean; isCoordinator: boolean; hasHomeworkAccess?: boolean } | null
@@ -267,7 +268,7 @@ function ministryNavigationFor(user: NavUser, ministry: Ministry): NavGroup[] {
             { href: '/dashboard/student/exams', label: 'Live Exam', icon: CalendarCheck },
             { href: '/dashboard/student/makeup-exams', label: 'Makeup exams', icon: CalendarCheck },
             { href: '/dashboard/student/confession', label: 'Confession', icon: Cross },
-            RETREAT_NAV_ITEM,
+            ...(user.retreatAvailable ? [RETREAT_NAV_ITEM] : []),
             { href: '/dashboard/files', label: 'Files', icon: Folder, tab: true },
           ],
         },

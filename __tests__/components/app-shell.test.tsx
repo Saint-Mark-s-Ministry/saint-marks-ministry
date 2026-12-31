@@ -41,6 +41,7 @@ vi.mock('@/components/annual-mentor-reminder-banner', () => ({
 
 vi.mock('@/lib/swr', () => ({
   useDigitalExams: () => ({ data: { exams: mocks.openExams } }),
+  useRetreatAvailability: () => ({ data: { available: false } }),
   useAcademicYears: () => ({ data: [{ id: 'y', name: '2026-2027', isActive: true }] }),
   useSundaySchoolClasses: () => ({ data: mocks.classes }),
   useSundaySchoolAttendanceReminders: (userId?: string) => ({ data: userId ? { reminders: mocks.reminders } : undefined }),

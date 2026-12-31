@@ -1,6 +1,7 @@
 import type { SundaySchoolCheckIns } from '@/types/sunday-school-check-ins'
 import { SUNDAY_SCHOOL_ATTENDANCE_REMINDERS_URL } from '@/types/sunday-school-attendance-reminders'
 import type { ContactBookResponse } from '@/lib/contact-book'
+import { RETREAT_REGISTRATION_API } from '@/lib/retreat-registration'
 import type { MenteeAttendanceHistory } from '@/types/mentee-attendance'
 import type { StudentHistory, StudentHistoryTarget } from '@/lib/student-history'
 import type { PushNotificationCategory } from '@/lib/push-notification-categories'
@@ -407,6 +408,14 @@ export function useMakeupExamScores(examId: string) {
 
 export function refreshMakeupExamScores(examId: string) {
   return mutate(`/api/exams/${examId}/makeup-scores`)
+}
+
+export function useRetreatAvailability(userId?: string) {
+  return useSWR<{ available: boolean }>(
+    userId ? [RETREAT_REGISTRATION_API, userId] : null,
+    ([url]: [string, string]) => fetcher(url),
+    { ...defaultSWRConfig, revalidateOnFocus: true, refreshInterval: 60_000 },
+  )
 }
 
 export function useDigitalExams(enabled = true) {

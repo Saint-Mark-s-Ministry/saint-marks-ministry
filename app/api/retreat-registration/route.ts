@@ -7,7 +7,24 @@ import { scheduleRetreatSheetSync } from '@/lib/retreat-registration-sheets'
 import {
   RETREAT_SIZES, RETREAT_SLIP_MAX_BYTES, RETREAT_SLIP_TYPES,
 } from '@/lib/retreat-registration'
-import { canAddRetreatSlip, retreatCalendarDay, retreatRegistrationStatus } from '@/lib/retreat-schedule'
+import { canAddRetreatSlip, retreatCalendarDay, retreatRegistrationStatus, retreatVisibility } from '@/lib/retreat-schedule'
+
+export async function GET() {
+  try {
+    const viewer = await getRetreatViewer()
+    if ('error' in viewer) return NextResponse.json({ error: viewer.error }, { status: viewer.status })
+
+    const retreat = await prisma.retreat.findFirst({
+      where: retreatVisibility(viewer, retreatCalendarDay()),
+      select: { id: true },
+    })
+    return NextResponse.json({ available: !!retreat }, {
+      headers: { 'Cache-Control': 'private, no-store' },
+    })
+  } catch (error: unknown) {
+    return handleApiError(error)
+  }
+}
 
 export async function POST(request: Request) {
   try {

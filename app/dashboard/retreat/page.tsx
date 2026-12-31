@@ -1,19 +1,20 @@
 import type { Metadata } from 'next'
-import { CheckCircle2 } from 'lucide-react'
-import Image from 'next/image'
+import { ArrowUpRight, CheckCircle2 } from 'lucide-react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { PageHeader } from '@/components/ds/page-header'
 import { Panel } from '@/components/ds/panel'
 import { Input } from '@/components/ui/input'
 import { prisma } from '@/lib/prisma'
+import { getRetreatRoster } from '@/lib/retreat-roster'
 import { getRetreatViewer } from '@/lib/retreat-registration-access'
 import {
-  defaultRetreatAttendeeRole, retreatFlyerPath, retreatSlipPath, RETREAT_ATTENDEE_ROLES, RETREAT_REGISTRATION_API,
+  retreatFlyerPath, retreatSlipPath, RETREAT_REGISTRATION_API,
   RETREAT_SIZES, RETREAT_SLIP_TYPES,
 } from '@/lib/retreat-registration'
 import { canAddRetreatSlip, retreatCalendarDay, retreatRegistrationStatus, retreatVisibility } from '@/lib/retreat-schedule'
 import { formatDateUTC } from '@/lib/utils'
+import { RetreatRoster } from './retreat-roster'
 import { RetreatForm } from './retreat-form'
 import { RetreatScheduleForm } from './retreat-schedule-form'
 
@@ -71,6 +72,8 @@ export default async function RetreatPage({ searchParams }: { searchParams: Prom
     omit: { flyerPhoto: true, flyerContentType: true },
     orderBy: [{ startsOn: 'asc' }, { id: 'asc' }],
   })
+  if (canRegister && retreats.length === 0) redirect('/dashboard/student')
+
   const retreat = retreats.find(event => event.id === selectedKey)
     ?? retreats.find(event => retreatRegistrationStatus(event, today) === 'open')
     ?? retreats.find(event => event.startsOn && event.startsOn >= today)
@@ -85,27 +88,18 @@ export default async function RetreatPage({ searchParams }: { searchParams: Prom
       }) : null,
     canRegister && retreatKey && status === 'open' ? prisma.user.findUnique({ where: { id: user.id }, select: { phone: true } }) : null,
     canManageRoster && retreatKey
-      ? prisma.retreatRegistration.findMany({
-          where: { retreatKey },
-          orderBy: [{ registeredAt: 'asc' }, { userId: 'asc' }],
-          select: {
-            userId: true, fullName: true, phone: true, shirtSize: true, crewneckSize: true,
-            permissionSlipContentType: true, trackingCheckbox: true, paid: true, paymentAmount: true,
-            paymentReceivedBy: true, paymentMethod: true, cabinAssignment: true, attendeeRole: true, attended: true,
-            user: { select: { name: true, email: true, role: true } },
-          },
-        })
+      ? getRetreatRoster(retreatKey)
       : [],
   ])
 
   return (
-    <div className="content-reveal mx-auto flex w-full max-w-3xl flex-col gap-5">
+    <div className={`content-reveal mx-auto flex w-full min-w-0 flex-col gap-5 ${canManageRoster ? 'max-w-screen-2xl' : 'max-w-3xl'}`}>
       <PageHeader title="Servants Prep Retreats" />
       {canManageRoster && !readOnly && (
         <Panel bodyClassName="p-4">
           <details open={retreats.length === 0}>
             <summary className="w-fit cursor-pointer text-sm font-semibold text-ink">Schedule a retreat</summary>
-            <div className="mt-4"><RetreatScheduleForm /></div>
+            <div className="mt-4 max-w-3xl"><RetreatScheduleForm /></div>
           </details>
         </Panel>
       )}
@@ -124,7 +118,23 @@ export default async function RetreatPage({ searchParams }: { searchParams: Prom
         </nav>
       )}
       {retreat && (
-        <Panel title={retreat.title} description={statusLabel[status]} bodyClassName="flex flex-col gap-3 p-4">
+        <Panel
+          title={retreat.title}
+          description={statusLabel[status]}
+          actions={flyerUrl && (
+            <a
+              href={flyerUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`View flyer for ${retreat.title} (opens in a new tab)`}
+              className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-accent-ink hover:underline"
+            >
+              View flyer
+              <ArrowUpRight className="size-4" aria-hidden />
+            </a>
+          )}
+          bodyClassName="flex flex-col gap-3 p-4"
+        >
           {retreat.startsOn && retreat.endsOn && (
             <p className="text-sm text-ink-2">
               {formatDateUTC(retreat.startsOn)}
@@ -137,18 +147,10 @@ export default async function RetreatPage({ searchParams }: { searchParams: Prom
               Registration dates {formatDateUTC(retreat.opensOn)} – {formatDateUTC(retreat.closesOn)} (Eastern time)
             </p>
           )}
-          {flyerUrl && (
-            <a href={flyerUrl} target="_blank" rel="noopener noreferrer" className="group flex w-fit flex-col gap-2 text-sm text-accent-ink">
-              <div className="relative h-52 w-44 overflow-hidden rounded-md border border-line bg-surface sm:h-64 sm:w-56">
-                <Image src={flyerUrl} alt={`${retreat.title} flyer`} fill unoptimized sizes="224px" className="object-contain" />
-              </div>
-              <span className="group-hover:underline">Open full-size flyer</span>
-            </a>
-          )}
           {canManageRoster && !readOnly && (
             <details>
               <summary className="mb-3 w-fit cursor-pointer text-sm text-accent-ink">Edit schedule</summary>
-              <RetreatScheduleForm key={retreat.id} retreat={retreat} />
+              <div className="max-w-3xl"><RetreatScheduleForm key={retreat.id} retreat={retreat} /></div>
             </details>
           )}
         </Panel>
@@ -203,61 +205,12 @@ export default async function RetreatPage({ searchParams }: { searchParams: Prom
         )}
       </Panel>}
       {canManageRoster && retreat && (
-        <Panel key={retreat.id} title="Attendees" description={`${attendees.length} registered`} bodyClassName="px-4">
-          {attendees.length === 0 ? (
-            <p className="py-4 text-sm text-ink-3">No registrations yet.</p>
-          ) : (
-            <ul className="divide-y divide-line">
-              {attendees.map(attendee => {
-                const role = attendee.attendeeRole || defaultRetreatAttendeeRole(attendee.user.role)
-                return (
-                  <li key={attendee.userId} className="break-words py-3 text-sm">
-                    <details>
-                      <summary className="cursor-pointer font-medium text-ink">{attendee.fullName || attendee.user.name}</summary>
-                      <div className="mt-3 flex flex-col gap-3">
-                        <p className="text-ink-3">{[attendee.user.email, attendee.phone].filter(Boolean).join(' · ')}</p>
-                        <p className="text-ink-2">Shirt {attendee.shirtSize || 'pending'} · Sweater/crewneck {attendee.crewneckSize || 'pending'}</p>
-                        {attendee.permissionSlipContentType ? (
-                          <a href={retreatSlipPath(retreat.id, attendee.userId)} className="w-fit text-accent-ink underline">Download permission slip</a>
-                        ) : <p className="text-ink-3">Permission slip pending</p>}
-                        {readOnly ? (
-                          <dl className="grid gap-2 sm:grid-cols-2">
-                            {[
-                              ['Paid', attendee.paid], ['Amount', attendee.paymentAmount?.toFixed(2)],
-                              ['Who', attendee.paymentReceivedBy], ['How', attendee.paymentMethod],
-                              ['Cabin assignment', attendee.cabinAssignment], ['Servant/Student', role],
-                              ['Column 14', attendee.trackingCheckbox ? 'Yes' : 'No'], ['Attendance', attendee.attended ? 'Present' : 'Unmarked'],
-                            ].map(([label, value]) => (
-                              <div key={label}><dt className="text-ink-3">{label}</dt><dd>{value || '—'}</dd></div>
-                            ))}
-                          </dl>
-                        ) : (
-                          <RetreatForm action={`${RETREAT_REGISTRATION_API}/roster`} label="Save attendee details">
-                            <input type="hidden" name="retreatKey" value={retreat.id} />
-                            <input type="hidden" name="userId" value={attendee.userId} />
-                            <label className={fieldClassName}>Paid<Input name="paid" maxLength={120} defaultValue={attendee.paid ?? ''} /></label>
-                            <label className={fieldClassName}>Amount<Input name="paymentAmount" type="number" min="0" max="99999999.99" step="0.01" defaultValue={attendee.paymentAmount?.toFixed(2) ?? ''} /></label>
-                            <label className={fieldClassName}>Who received payment<Input name="paymentReceivedBy" maxLength={120} defaultValue={attendee.paymentReceivedBy ?? ''} /></label>
-                            <label className={fieldClassName}>How they paid<Input name="paymentMethod" maxLength={120} defaultValue={attendee.paymentMethod ?? ''} /></label>
-                            <label className={fieldClassName}>Cabin assignment<Input name="cabinAssignment" maxLength={120} defaultValue={attendee.cabinAssignment ?? ''} /></label>
-                            <label className={fieldClassName}>
-                              Servant/Student
-                              <select name="attendeeRole" className={selectClassName} defaultValue={role}>
-                                {RETREAT_ATTENDEE_ROLES.map(value => <option key={value}>{value}</option>)}
-                              </select>
-                            </label>
-                            <label className="flex items-center gap-2"><input type="checkbox" name="trackingCheckbox" defaultChecked={attendee.trackingCheckbox ?? false} />Column 14</label>
-                            <label className="flex items-center gap-2"><input type="checkbox" name="attended" defaultChecked={attendee.attended ?? false} />Attendance</label>
-                          </RetreatForm>
-                        )}
-                      </div>
-                    </details>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </Panel>
+        <RetreatRoster
+          key={retreat.id}
+          retreatKey={retreat.id}
+          readOnly={readOnly}
+          attendees={attendees}
+        />
       )}
     </div>
   )

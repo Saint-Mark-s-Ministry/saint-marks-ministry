@@ -33,7 +33,20 @@ export function retreatRegistrationStatus(retreat: RetreatDates, today: Date) {
 export function canAddRetreatSlip(retreat: RetreatDates, today: Date) {
   return !!retreat.startsOn && today < retreat.startsOn
 }
+
 export function retreatVisibility(viewer: { user: { id: string }; canManageRoster: boolean }, today: Date): Prisma.RetreatWhereInput {
   if (viewer.canManageRoster) return {}
-  return { OR: [{ startsOn: { gte: today } }, { registrations: { some: { userId: viewer.user.id } } }] }
+  return {
+    opensOn: { lte: today },
+    OR: [
+      { closesOn: { gte: today } },
+      {
+        closesOn: { lt: today },
+        startsOn: { gt: today },
+        registrations: {
+          some: { userId: viewer.user.id, fullName: { not: null }, permissionSlipContentType: null },
+        },
+      },
+    ],
+  }
 }
