@@ -16,6 +16,15 @@ const noSS = { sundaySchool: { hasAccess: false, isCoordinator: false } }
 const servesSS = { sundaySchool: { hasAccess: true, isCoordinator: false } }
 
 describe('navigationFor', () => {
+  it('shows retreat registration to students only when available and always to Prep staff', () => {
+    const retreat = '/dashboard/retreat'
+    expect(hrefs('STUDENT', 'prep')).not.toContain(retreat)
+    expect(hrefs('STUDENT', 'prep', { retreatAvailable: false })).not.toContain(retreat)
+    expect(hrefs('STUDENT', 'prep', { retreatAvailable: true })).toContain(retreat)
+    expect(hrefs('SERVANT_PREP', 'prep')).toContain(retreat)
+    expect(hrefs('SUPER_ADMIN', 'prep')).toContain(retreat)
+  })
+
   it('gives a super admin every prep destination, grouped', () => {
     const groups = navigationFor({ role: 'SUPER_ADMIN', ...noSS }, 'prep')
     expect(groups.map((g) => g.label)).toEqual([undefined, 'People', 'Workspace', 'Church', 'Help', 'Updates'])
