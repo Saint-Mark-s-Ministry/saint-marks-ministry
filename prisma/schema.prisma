@@ -1627,6 +1627,7 @@ model Retreat {
   flyerPhoto   Bytes?
   flyerContentType String?
   flyerUpdatedAt DateTime?
+  blankSlipUrl String?
   registrations RetreatRegistration[]
 
   @@index([startsOn])

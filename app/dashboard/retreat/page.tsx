@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { ArrowUpRight, CheckCircle2 } from 'lucide-react'
+import { ArrowUpRight, CheckCircle2, Download } from 'lucide-react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { PageHeader } from '@/components/ds/page-header'
@@ -9,7 +9,7 @@ import { prisma } from '@/lib/prisma'
 import { getRetreatRoster } from '@/lib/retreat-roster'
 import { getRetreatViewer } from '@/lib/retreat-registration-access'
 import {
-  retreatFlyerPath, retreatSlipPath, RETREAT_REGISTRATION_API,
+  blankSlipDownloadUrl, retreatFlyerPath, retreatSlipPath, RETREAT_REGISTRATION_API,
   RETREAT_SIZES, RETREAT_SLIP_TYPES,
 } from '@/lib/retreat-registration'
 import { canAddRetreatSlip, retreatCalendarDay, retreatRegistrationStatus, retreatVisibility } from '@/lib/retreat-schedule'
@@ -45,15 +45,28 @@ const statusLabel = {
   closed: 'Registration closed',
 }
 
-function PermissionSlipField() {
+function PermissionSlipField({ blankSlipUrl }: { blankSlipUrl: string | null }) {
+  const downloadUrl = blankSlipUrl && blankSlipDownloadUrl(blankSlipUrl)
   return (
-    <label className={`${fieldClassName} sm:col-span-2`}>
-      Upload your signed permission slip (required)
-      <Input type="file" name="permissionSlip" accept={RETREAT_SLIP_TYPES.join(',')} required />
-      <span className="text-xs font-normal text-ink-3">
-        PDF, JPG, or PNG up to 4 MB.
-      </span>
-    </label>
+    <div className="flex min-w-0 flex-col gap-2 sm:col-span-2">
+      {downloadUrl && (
+        <a
+          href={downloadUrl}
+          download
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-accent-ink hover:underline"
+        >
+          <Download aria-hidden className="size-4" />
+          Download blank permission slip
+        </a>
+      )}
+      <label className={fieldClassName}>
+        Upload your signed permission slip (required)
+        <Input type="file" name="permissionSlip" accept={RETREAT_SLIP_TYPES.join(',')} required />
+        <span className="text-xs font-normal text-ink-3">PDF, JPG, or PNG up to 4 MB.</span>
+      </label>
+    </div>
   )
 }
 
@@ -175,7 +188,7 @@ export default async function RetreatPage({ searchParams }: { searchParams: Prom
               {status === 'closed' && canAddRetreatSlip(retreat, today) && (
                 <RetreatForm key={retreat.id} action={RETREAT_REGISTRATION_API} label="Save permission slip">
                   <input type="hidden" name="retreatKey" value={retreat.id} />
-                  <PermissionSlipField />
+                  <PermissionSlipField blankSlipUrl={retreat.blankSlipUrl} />
                 </RetreatForm>
               )}
             </div>
@@ -197,7 +210,7 @@ export default async function RetreatPage({ searchParams }: { searchParams: Prom
                 Phone number
                 <Input name="phone" type="tel" autoComplete="tel" defaultValue={registration?.phone || profile?.phone || ''} maxLength={40} required />
               </label>
-              <PermissionSlipField />
+              <PermissionSlipField blankSlipUrl={retreat.blankSlipUrl} />
               <SizeField name="shirtSize" label="Shirt size" value={registration?.shirtSize} />
               <SizeField name="crewneckSize" label="Sweater/crewneck size" value={registration?.crewneckSize} />
             </RetreatForm>

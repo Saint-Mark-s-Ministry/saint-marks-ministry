@@ -35,6 +35,17 @@ export function RetreatScheduleForm({ retreat }: { retreat?: Omit<Retreat, 'flye
       </label>
       <p className="text-xs text-ink-3 sm:col-span-2">Opening and closing dates are inclusive and follow Eastern time.</p>
       <label className={`${labelClass} sm:col-span-2`}>
+        Blank permission slip link (optional)
+        <Input
+          name="blankSlipUrl"
+          type="url"
+          maxLength={2048}
+          placeholder="https://"
+          defaultValue={retreat?.blankSlipUrl ?? ''}
+        />
+        <span className="text-xs font-normal text-ink-3">Use a PDF download link or a Google Doc that students can access.</span>
+      </label>
+      <label className={`${labelClass} sm:col-span-2`}>
         {retreat?.flyerUpdatedAt ? 'Replace flyer photo' : 'Flyer photo'}
         <Input type="file" name="flyerPhoto" accept={RETREAT_FLYER_TYPES.join(',')} />
         <span className="text-xs font-normal text-ink-3">Optional. JPG, PNG, or WebP up to 4 MB.</span>

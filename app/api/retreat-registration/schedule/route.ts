@@ -2,7 +2,7 @@ import { after, NextResponse } from 'next/server'
 import { handleApiError } from '@/lib/api-utils'
 import { prisma } from '@/lib/prisma'
 import { retreatFlyerContentType } from '@/lib/retreat-flyer'
-import { RETREAT_FLYER_MAX_BYTES } from '@/lib/retreat-registration'
+import { blankSlipDownloadUrl, RETREAT_FLYER_MAX_BYTES } from '@/lib/retreat-registration'
 import { getRetreatViewer } from '@/lib/retreat-registration-access'
 import { scheduleRetreatSheetSync } from '@/lib/retreat-registration-sheets'
 import { parseRetreatDate } from '@/lib/retreat-schedule'
@@ -23,6 +23,12 @@ export async function POST(request: Request) {
         typeof title !== 'string' || !title.trim() || title.trim().length > 120 ||
         (location !== null && (typeof location !== 'string' || location.trim().length > 160))) {
       return NextResponse.json({ error: 'Enter a retreat name and a valid location.' }, { status: 400 })
+    }
+
+    const blankSlip = form.get('blankSlipUrl')
+    if (blankSlip !== null && (typeof blankSlip !== 'string' || blankSlip.length > 2048 ||
+        (blankSlip.trim() && !blankSlipDownloadUrl(blankSlip)))) {
+      return NextResponse.json({ error: 'Enter a valid HTTPS link for the blank permission slip.' }, { status: 400 })
     }
 
     const startsOn = parseRetreatDate(form.get('startsOn'))
@@ -46,6 +52,7 @@ export async function POST(request: Request) {
 
     const data = {
       title: title.trim(), location: location?.trim() || null, startsOn, endsOn, opensOn, closesOn,
+      ...(blankSlip !== null && { blankSlipUrl: blankSlip.trim() || null }),
       ...(flyerPhoto && flyerContentType ? { flyerPhoto, flyerContentType, flyerUpdatedAt: new Date() } : {}),
     }
     if (retreatKey) {
