@@ -1,6 +1,8 @@
 import { after, NextResponse } from 'next/server'
 import { handleApiError } from '@/lib/api-utils'
 import { prisma } from '@/lib/prisma'
+import { retreatFlyerContentType } from '@/lib/retreat-flyer'
+import { RETREAT_FLYER_MAX_BYTES } from '@/lib/retreat-registration'
 import { getRetreatViewer } from '@/lib/retreat-registration-access'
 import { scheduleRetreatSheetSync } from '@/lib/retreat-registration-sheets'
 import { parseRetreatDate } from '@/lib/retreat-schedule'
@@ -32,7 +34,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Registration must open by the closing date and close by the retreat start date. The retreat end cannot be before the start.' }, { status: 400 })
     }
 
-    const data = { title: title.trim(), location: location?.trim() || null, startsOn, endsOn, opensOn, closesOn }
+    const flyer = form.get('flyerPhoto')
+    if (typeof flyer === 'string' || (flyer && flyer.size > RETREAT_FLYER_MAX_BYTES)) {
+      return NextResponse.json({ error: 'Choose a JPG, PNG, or WebP flyer photo up to 4 MB.' }, { status: 400 })
+    }
+    const flyerPhoto = flyer && (flyer.name || flyer.size) ? new Uint8Array(await flyer.arrayBuffer()) : null
+    const flyerContentType = flyerPhoto && retreatFlyerContentType(flyerPhoto)
+    if (flyerPhoto && !flyerContentType) {
+      return NextResponse.json({ error: 'The flyer photo must be a JPG, PNG, or WebP image.' }, { status: 400 })
+    }
+
+    const data = {
+      title: title.trim(), location: location?.trim() || null, startsOn, endsOn, opensOn, closesOn,
+      ...(flyerPhoto && flyerContentType ? { flyerPhoto, flyerContentType, flyerUpdatedAt: new Date() } : {}),
+    }
     if (retreatKey) {
       const result = await prisma.retreat.updateMany({ where: { id: retreatKey }, data })
       if (!result.count) return NextResponse.json({ error: 'Retreat not found.' }, { status: 404 })

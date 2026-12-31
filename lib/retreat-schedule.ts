@@ -1,3 +1,5 @@
+import type { Prisma } from '@prisma/client'
+
 type RetreatDates = {
   startsOn: Date | null
   opensOn: Date | null
@@ -30,4 +32,8 @@ export function retreatRegistrationStatus(retreat: RetreatDates, today: Date) {
 
 export function canAddRetreatSlip(retreat: RetreatDates, today: Date) {
   return !!retreat.startsOn && today < retreat.startsOn
+}
+export function retreatVisibility(viewer: { user: { id: string }; canManageRoster: boolean }, today: Date): Prisma.RetreatWhereInput {
+  if (viewer.canManageRoster) return {}
+  return { OR: [{ startsOn: { gte: today } }, { registrations: { some: { userId: viewer.user.id } } }] }
 }

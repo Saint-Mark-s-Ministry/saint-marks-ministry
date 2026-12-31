@@ -1624,6 +1624,9 @@ model Retreat {
   endsOn       DateTime? @db.Date
   opensOn      DateTime? @db.Date
   closesOn     DateTime? @db.Date
+  flyerPhoto   Bytes?
+  flyerContentType String?
+  flyerUpdatedAt DateTime?
   registrations RetreatRegistration[]
 
   @@index([startsOn])

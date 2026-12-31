@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { CheckCircle2 } from 'lucide-react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { PageHeader } from '@/components/ds/page-header'
@@ -8,10 +9,10 @@ import { Input } from '@/components/ui/input'
 import { prisma } from '@/lib/prisma'
 import { getRetreatViewer } from '@/lib/retreat-registration-access'
 import {
-  defaultRetreatAttendeeRole, retreatSlipPath, RETREAT_ATTENDEE_ROLES, RETREAT_REGISTRATION_API,
+  defaultRetreatAttendeeRole, retreatFlyerPath, retreatSlipPath, RETREAT_ATTENDEE_ROLES, RETREAT_REGISTRATION_API,
   RETREAT_SIZES, RETREAT_SLIP_TYPES,
 } from '@/lib/retreat-registration'
-import { canAddRetreatSlip, retreatCalendarDay, retreatRegistrationStatus } from '@/lib/retreat-schedule'
+import { canAddRetreatSlip, retreatCalendarDay, retreatRegistrationStatus, retreatVisibility } from '@/lib/retreat-schedule'
 import { formatDateUTC } from '@/lib/utils'
 import { RetreatForm } from './retreat-form'
 import { RetreatScheduleForm } from './retreat-schedule-form'
@@ -66,9 +67,8 @@ export default async function RetreatPage({ searchParams }: { searchParams: Prom
   const today = retreatCalendarDay()
   const { retreat: selectedKey } = await searchParams
   const retreats = await prisma.retreat.findMany({
-    where: canManageRoster ? undefined : {
-      OR: [{ startsOn: { gte: today } }, { registrations: { some: { userId: user.id } } }],
-    },
+    where: retreatVisibility(viewer, today),
+    omit: { flyerPhoto: true, flyerContentType: true },
     orderBy: [{ startsOn: 'asc' }, { id: 'asc' }],
   })
   const retreat = retreats.find(event => event.id === selectedKey)
@@ -76,6 +76,7 @@ export default async function RetreatPage({ searchParams }: { searchParams: Prom
     ?? retreats.find(event => event.startsOn && event.startsOn >= today)
     ?? retreats.at(-1)
   const retreatKey = retreat?.id
+  const flyerUrl = retreat?.flyerUpdatedAt ? retreatFlyerPath(retreat.id, retreat.flyerUpdatedAt) : null
   const status = retreat ? retreatRegistrationStatus(retreat, today) : 'unscheduled'
   const [registration, profile, attendees] = await Promise.all([
     canRegister && retreatKey ? prisma.retreatRegistration.findUnique({
@@ -135,6 +136,14 @@ export default async function RetreatPage({ searchParams }: { searchParams: Prom
             <p className="text-sm text-ink-2">
               Registration dates {formatDateUTC(retreat.opensOn)} – {formatDateUTC(retreat.closesOn)} (Eastern time)
             </p>
+          )}
+          {flyerUrl && (
+            <a href={flyerUrl} target="_blank" rel="noopener noreferrer" className="group flex w-fit flex-col gap-2 text-sm text-accent-ink">
+              <div className="relative h-52 w-44 overflow-hidden rounded-md border border-line bg-surface sm:h-64 sm:w-56">
+                <Image src={flyerUrl} alt={`${retreat.title} flyer`} fill unoptimized sizes="224px" className="object-contain" />
+              </div>
+              <span className="group-hover:underline">Open full-size flyer</span>
+            </a>
           )}
           {canManageRoster && !readOnly && (
             <details>

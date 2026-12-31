@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
-import { RETREAT_SLIP_MAX_BYTES } from '@/lib/retreat-registration'
+import { RETREAT_FLYER_MAX_BYTES, RETREAT_SLIP_MAX_BYTES } from '@/lib/retreat-registration'
 
 export function RetreatForm({ action, label, children }: {
   action: string
@@ -19,10 +19,16 @@ export function RetreatForm({ action, label, children }: {
     event.preventDefault()
     setError('')
     setSaved(false)
-    const body = new FormData(event.currentTarget)
+    const form = event.currentTarget
+    const body = new FormData(form)
     const slip = body.get('permissionSlip')
     if (slip instanceof File && slip.size > RETREAT_SLIP_MAX_BYTES) {
       setError('Choose a permission slip up to 4 MB.')
+      return
+    }
+    const flyer = body.get('flyerPhoto')
+    if (flyer instanceof File && flyer.size > RETREAT_FLYER_MAX_BYTES) {
+      setError('Choose a flyer photo up to 4 MB.')
       return
     }
 
@@ -33,6 +39,8 @@ export function RetreatForm({ action, label, children }: {
       if (!response.ok || !result?.success) {
         throw new Error(result?.error || 'Unable to save. Please try again.')
       }
+      const flyerInput = form.elements.namedItem('flyerPhoto')
+      if (flyerInput instanceof HTMLInputElement) flyerInput.value = ''
       setSaved(true)
       router.refresh()
     } catch (error) {

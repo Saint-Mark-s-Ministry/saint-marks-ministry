@@ -1,11 +1,11 @@
 import type { Retreat } from '@prisma/client'
 import { Input } from '@/components/ui/input'
-import { RETREAT_REGISTRATION_API } from '@/lib/retreat-registration'
+import { RETREAT_FLYER_TYPES, RETREAT_REGISTRATION_API } from '@/lib/retreat-registration'
 import { RetreatForm } from './retreat-form'
 
 const labelClass = 'flex min-w-0 flex-col gap-1.5 text-sm font-medium text-ink'
 
-export function RetreatScheduleForm({ retreat }: { retreat?: Retreat }) {
+export function RetreatScheduleForm({ retreat }: { retreat?: Omit<Retreat, 'flyerPhoto' | 'flyerContentType'> }) {
   return (
     <RetreatForm action={`${RETREAT_REGISTRATION_API}/schedule`} label={retreat ? 'Save schedule' : 'Schedule retreat'}>
       {retreat && <input type="hidden" name="retreatKey" value={retreat.id} />}
@@ -34,6 +34,11 @@ export function RetreatScheduleForm({ retreat }: { retreat?: Retreat }) {
         <Input type="date" name="closesOn" defaultValue={retreat?.closesOn?.toISOString().slice(0, 10)} required />
       </label>
       <p className="text-xs text-ink-3 sm:col-span-2">Opening and closing dates are inclusive and follow Eastern time.</p>
+      <label className={`${labelClass} sm:col-span-2`}>
+        {retreat?.flyerUpdatedAt ? 'Replace flyer photo' : 'Flyer photo'}
+        <Input type="file" name="flyerPhoto" accept={RETREAT_FLYER_TYPES.join(',')} />
+        <span className="text-xs font-normal text-ink-3">Optional. JPG, PNG, or WebP up to 4 MB.</span>
+      </label>
     </RetreatForm>
   )
 }
