@@ -103,6 +103,28 @@ describe('Sunday School phone calls', () => {
     }))
   })
 
+  it('records a sent text with the authenticated recorder and no visitation', async () => {
+    const response = await postCall({ ...callDetails, outcome: SundaySchoolPhoneCallOutcome.TEXT_MESSAGE_SENT })
+    expect(response.status).toBe(201)
+    expect(mocks.createCall).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ outcome: 'TEXT_MESSAGE_SENT', callerId: 'servant-1', callerName: 'Servant One', calledAt: new Date('2026-10-08T00:00:00.000Z') }),
+    }))
+    expect(mocks.createVisitation).not.toHaveBeenCalled()
+    expect(mocks.createAudit).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    { canServe: false, authorization: { roleTags: new Set() } },
+    { canServe: true, authorization: { readOnly: true, roleTags: new Set() } },
+    { canServe: true, authorization: { disabled: true, roleTags: new Set() } },
+    { canServe: true, authorization: { roleTags: new Set(['PRIEST']) } },
+  ])('preserves write restrictions for text outreach: %s', async ({ canServe, authorization }) => {
+    mocks.canServeClass.mockReturnValue(canServe)
+    mocks.authorization.mockResolvedValue(authorization)
+    expect((await postCall({ ...callDetails, outcome: 'TEXT_MESSAGE_SENT' })).status).toBe(403)
+    expect(mocks.transaction).not.toHaveBeenCalled()
+  })
+
   it('keeps priest call logging read-only', async () => {
     mocks.auth.mockResolvedValue({ id: 'priest-1', name: 'Priest One', role: 'PRIEST' })
     mocks.authorization.mockResolvedValue({ roleTags: new Set(['PRIEST']) })

@@ -22,6 +22,7 @@ import type { StudentHistory, StudentHistoryTarget } from '@/lib/student-history
 import type { SundaySchoolPhoneCallOutcome } from '@prisma/client'
 
 const callLabels: Record<SundaySchoolPhoneCallOutcome, string> = {
+  TEXT_MESSAGE_SENT: 'Text message sent',
   CONNECTED: 'Connected', NO_ANSWER: 'No answer', LEFT_VOICEMAIL: 'Left voicemail', OTHER: 'Other',
 }
 
@@ -101,8 +102,8 @@ function HistoryContent({ target, viewerId }: { target: StudentHistoryTarget; vi
             {visit.recorder && <p className="mt-1 text-xs text-ink-3">Recorded by {visit.recorder.name}</p>}
             {visit.notes && <p className="mt-2 whitespace-pre-wrap break-words">{visit.notes}</p>}
           </li>)}</ul>
-          <h3 className="text-sm font-semibold">Phone calls</h3>
-          {data.phoneCalls.length === 0 && <Empty>No phone calls recorded yet.</Empty>}
+          <h3 className="text-sm font-semibold">Calls and texts</h3>
+          {data.phoneCalls.length === 0 && <Empty>No calls or texts recorded yet.</Empty>}
           <ul className="space-y-3">{data.phoneCalls.map(call => <li key={call.id} className="rounded-lg border border-line p-4 text-sm">
             <p className="font-medium">{callLabels[call.outcome]} · {formatDateUTC(call.calledAt)}</p>
             <p className="mt-1 text-xs text-ink-3">{call.callerName}</p>
@@ -133,7 +134,7 @@ function QuickActions({ target, data, onPriorityChange, onOpenCare }: {
     <dl className="grid grid-cols-3 gap-2 rounded-lg border border-line p-3 text-center">
       <div><dt className="text-xs text-ink-3">Attendance</dt><dd className="tabular mt-0.5 text-lg font-semibold">{formatRate(rate)}</dd></div>
       <div><dt className="text-xs text-ink-3">Last visit</dt><dd className="mt-1 text-[13px] font-medium">{lastVisit ? formatDateUTC(lastVisit.visitedAt ?? lastVisit.createdAt, { year: undefined, weekday: undefined }) : 'None'}</dd></div>
-      <div><dt className="text-xs text-ink-3">Last call</dt><dd className="mt-1 text-[13px] font-medium">{data.phoneCalls[0] ? formatDateUTC(data.phoneCalls[0].calledAt, { year: undefined, weekday: undefined }) : 'None'}</dd></div>
+      <div><dt className="text-xs text-ink-3">Last call or text</dt><dd className="mt-1 text-[13px] font-medium">{data.phoneCalls[0] ? formatDateUTC(data.phoneCalls[0].calledAt, { year: undefined, weekday: undefined }) : 'None'}</dd></div>
     </dl>
     <div className="flex flex-wrap gap-2">
       {contacts.slice(0, 2).map(contact => <Button key={contact.who} asChild variant="outline" className="flex-1">

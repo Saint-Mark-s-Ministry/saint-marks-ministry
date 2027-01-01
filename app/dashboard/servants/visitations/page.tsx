@@ -54,6 +54,7 @@ import type {
 
 const TODAY = new Date().toISOString().slice(0, 10)
 const CALL_OUTCOME_LABELS: Record<SundaySchoolPhoneCallOutcome, string> = {
+  TEXT_MESSAGE_SENT: 'Text message sent',
   CONNECTED: 'Connected',
   LEFT_VOICEMAIL: 'Left voicemail',
   NO_ANSWER: 'No answer',
@@ -248,7 +249,7 @@ function VisitationsContent() {
 
       await mutate()
       setCallNote('')
-      toast.success('Phone call logged')
+      toast.success(callOutcome === 'TEXT_MESSAGE_SENT' ? 'Text message logged' : 'Phone call logged')
     } catch (saveError: unknown) {
       toast.error(saveError instanceof Error ? saveError.message : 'Failed to save the phone call')
     } finally {
@@ -266,12 +267,12 @@ function VisitationsContent() {
   return (
     <div className="content-reveal flex min-w-0 flex-col">
       <div className="flex flex-col gap-5">
-        <PageHeader title="Care" meta={[selectedClass?.name, 'Visits and phone calls for each child']} actions={<Button asChild variant="outline" className="w-full md:w-auto"><Link href={CARE_GUIDE_HREF}><CirclePlay aria-hidden />Watch guide</Link></Button>} />
+        <PageHeader title="Care" meta={[selectedClass?.name, 'Visits, calls and texts for each child']} actions={<Button asChild variant="outline" className="w-full md:w-auto"><Link href={CARE_GUIDE_HREF}><CirclePlay aria-hidden />Watch guide</Link></Button>} />
         <CareHubTabs />
 
         {response?.standing.readOnly && (
           <div role="status" className="rounded-lg bg-info-tint px-4 py-2.5 text-[13px] text-info">
-            You have read-only access to ministry records. You can review visitations and phone calls for every class
+            You have read-only access to ministry records. You can review visitations, calls and texts for every class
             {isPriest ? ' and add confidential priest notes.' : '.'}
           </div>
         )}
@@ -347,7 +348,7 @@ function VisitationsContent() {
                             </span>
                             {child.phoneCalls.length > 0 && (
                               <span className="truncate text-xs text-ink-3">
-                                {child.phoneCalls.length} {child.phoneCalls.length === 1 ? 'call' : 'calls'} logged · Latest: {CALL_OUTCOME_LABELS[child.phoneCalls[0].outcome]}
+                                {child.phoneCalls.length} {child.phoneCalls.length === 1 ? 'contact' : 'contacts'} logged · Latest: {CALL_OUTCOME_LABELS[child.phoneCalls[0].outcome]}
                               </span>
                             )}
                           </span>
@@ -379,7 +380,7 @@ function VisitationsContent() {
                 : 'Visitation history'}
             </DialogTitle>
             <DialogDescription>
-              Phone calls and in-person visits have separate histories.
+              Calls and texts share a follow-up history, separate from in-person visits.
             </DialogDescription>
           </DialogHeader>
 
@@ -387,11 +388,11 @@ function VisitationsContent() {
             <div className="space-y-6">
               {selectedClass?.canEdit && (
                 <div className="space-y-4 rounded-lg border bg-gray-50 p-4 dark:border-gray-800 dark:bg-gray-900/50">
-                  <h3 className="flex items-center gap-2 font-medium"><Phone className="h-4 w-4" /> Log a phone call</h3>
-                  <p className="text-sm text-ink-3">Record follow-up after an absence without changing visitation status. You will be listed as the caller.</p>
+                  <h3 className="flex items-center gap-2 font-medium"><Phone className="h-4 w-4" /> Log a call or text</h3>
+                  <p className="text-sm text-ink-3">Record follow-up after an absence without changing visitation status. You will be listed as the recorder. Choosing “Text message sent” records a message already sent; it does not send one.</p>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
-                      <Label htmlFor="call-date">Date called</Label>
+                      <Label htmlFor="call-date">{callOutcome === 'TEXT_MESSAGE_SENT' ? 'Date sent' : 'Date called'}</Label>
                       <Input id="call-date" type="date" value={calledAt} max={TODAY} onChange={event => setCalledAt(event.target.value)} />
                     </div>
                     <div className="space-y-2">
@@ -409,7 +410,7 @@ function VisitationsContent() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="call-note">Call note</Label>
+                    <Label htmlFor="call-note">{callOutcome === 'TEXT_MESSAGE_SENT' ? 'Text message note' : 'Call note'}</Label>
                     <Textarea
                       id="call-note"
                       value={callNote}
@@ -422,16 +423,16 @@ function VisitationsContent() {
                   </div>
                   <div className="flex justify-end">
                     <Button onClick={handleSaveCall} disabled={savingCall || !calledAt || !callNote.trim()}>
-                      {savingCall ? 'Saving…' : 'Log call'}
+                      {savingCall ? 'Saving…' : (callOutcome === 'TEXT_MESSAGE_SENT' ? 'Log text' : 'Log call')}
                     </Button>
                   </div>
                 </div>
               )}
 
               <div className="space-y-3">
-                <h3 className="font-medium">Phone call history</h3>
+                <h3 className="font-medium">Call and text history</h3>
                 {selectedChild.phoneCalls.length === 0 ? (
-                  <p className="rounded-lg border border-dashed p-4 text-sm text-gray-500">No phone calls have been logged for this child.</p>
+                  <p className="rounded-lg border border-dashed p-4 text-sm text-gray-500">No calls or texts have been logged for this child.</p>
                 ) : selectedChild.phoneCalls.map(call => (
                   <div key={call.id} className="rounded-lg border p-4 dark:border-gray-800">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -441,7 +442,7 @@ function VisitationsContent() {
                       </span>
                     </div>
                     <p className="mt-3 whitespace-pre-wrap text-sm">{call.note}</p>
-                    <p className="mt-3 text-xs text-gray-500">Called by {call.callerName}</p>
+                    <p className="mt-3 text-xs text-gray-500">Recorded by {call.callerName}</p>
                   </div>
                 ))}
               </div>

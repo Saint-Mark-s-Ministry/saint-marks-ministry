@@ -18,7 +18,7 @@ describe('call dialog on Care', () => {
   it('loads the selected child’s history and saves a call without navigation', async () => {
     const onSaved = vi.fn()
     render(<SundaySchoolCallDialog child={child} viewerId="me" onClose={vi.fn()} onSaved={onSaved} />)
-    expect(screen.getByRole('dialog')).toHaveTextContent('Calls · Mary Mina')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Calls & texts · Mary Mina')
     expect(mocks.history).toHaveBeenCalledWith({ id: 'kid1', name: 'Mary Mina', program: 'sunday-school' }, 'me')
     expect(screen.getByText('Try tomorrow')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save call' })).toBeDisabled()
@@ -32,6 +32,14 @@ describe('call dialog on Care', () => {
     expect(mocks.cache).toHaveBeenCalledWith('/api/sunday-school/visitations?view=follow-up')
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.getByLabelText('Call note')).toHaveValue('')
+  })
+
+  it('labels text history clearly for read-only viewers', () => {
+    mocks.history.mockReturnValue({ data: { phoneCalls: [{ id: 'text1', calledAt: '2026-10-20', outcome: 'TEXT_MESSAGE_SENT', note: 'Sent a check-in text', callerName: 'Servant One' }] }, mutate: mocks.mutate })
+    render(<SundaySchoolCallDialog child={{ ...child, canEdit: false }} viewerId="me" onClose={vi.fn()} onSaved={vi.fn()} />)
+    expect(screen.getByText(/Text message sent ·/)).toBeInTheDocument()
+    expect(screen.getByText('Recorded by Servant One')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save text' })).not.toBeInTheDocument()
   })
 
   it('preserves an unsaved note and shows server validation errors', async () => {

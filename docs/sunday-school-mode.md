@@ -948,3 +948,14 @@ capacity limit apply. Attendance autosaves retain their existing grouping;
 QR controls and request decisions remain separate entries. No schema migration
 or new deployment configuration is required. This records future actions only;
 unrecorded past actions cannot be reconstructed.
+
+### Text-message follow-up
+
+Care and the child Care tab offer **Text message sent** in the call/text
+Outcome selector, with a date sent and a required concise note (500 characters
+maximum). This records outreach already made; it never sends an SMS or marks
+a visitation complete. The existing SundaySchoolPhoneCall model, route, audit
+action, class/year scoping and write restrictions are unchanged. Old outcomes
+retain their meaning, and call/text history identifies the recorder.
+Apply migration 20270101131500_text_message_follow_up explicitly before deploying
+code; builds do not apply migrations. The additive enum preserves existing data.

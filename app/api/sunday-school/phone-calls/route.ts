@@ -7,7 +7,7 @@ import { requireAuth } from '@/lib/auth-helpers'
 import { prisma } from '@/lib/prisma'
 import { canServeClass, getSundaySchoolAccess } from '@/lib/sunday-school-access'
 
-// Sunday School mode: a call is follow-up contact, never a visitation.
+// Sunday School mode: a call or text is follow-up contact, never a visitation.
 export async function POST(request: Request) {
   try {
     const user = await requireAuth()
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     }
     const body: unknown = await request.json()
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      return NextResponse.json({ error: 'Enter the call details' }, { status: 400 })
+      return NextResponse.json({ error: 'Enter the contact details' }, { status: 400 })
     }
 
     const { childId, calledAt, outcome, note } = body as Record<string, unknown>
@@ -27,17 +27,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Child is required' }, { status: 400 })
     }
     if (typeof calledAt !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(calledAt)) {
-      return NextResponse.json({ error: 'Enter a valid call date' }, { status: 400 })
+      return NextResponse.json({ error: 'Enter a valid contact date' }, { status: 400 })
     }
     const callDate = new Date(`${calledAt}T00:00:00.000Z`)
     if (Number.isNaN(callDate.getTime()) || callDate.toISOString().slice(0, 10) !== calledAt) {
-      return NextResponse.json({ error: 'Enter a valid call date' }, { status: 400 })
+      return NextResponse.json({ error: 'Enter a valid contact date' }, { status: 400 })
     }
     if (calledAt > getCheckInWeek().today.toISOString().slice(0, 10)) {
-      return NextResponse.json({ error: 'A call cannot be dated in the future' }, { status: 400 })
+      return NextResponse.json({ error: 'Contact cannot be dated in the future' }, { status: 400 })
     }
     if (!Object.values(SundaySchoolPhoneCallOutcome).includes(outcome as SundaySchoolPhoneCallOutcome)) {
-      return NextResponse.json({ error: 'Choose a call outcome' }, { status: 400 })
+      return NextResponse.json({ error: 'Choose a contact outcome' }, { status: 400 })
     }
     const noteText = typeof note === 'string' ? note.trim() : ''
     if (!noteText || noteText.length > 500) {
