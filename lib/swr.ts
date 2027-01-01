@@ -488,7 +488,9 @@ export function useSundaySchoolIndividualAttendance(classId?: string, options?: 
 }
 
 export function usePasskeyAvailability() {
-  return useSWR<{ enabled: boolean }>('/api/public/passkeys', fetcher, { ...staticDataConfig, shouldRetryOnError: false })
+  return useSWR<{ enabled: boolean }>('/api/public/passkeys', fetcher, {
+    ...defaultSWRConfig, revalidateOnFocus: true, revalidateIfStale: true, shouldRetryOnError: false,
+  })
 }
 
 export function usePasskeys(enabled: boolean) {
@@ -591,6 +593,15 @@ export function usePublicAttendanceCheckIn(token: string) {
       if (!response.ok) throw new Error(data.error ?? 'Please ask your servant to help you check in.')
       return data
     }, { revalidateOnFocus: true, refreshInterval: 15000, shouldRetryOnError: false })
+}
+
+// Key by the signed-in identity so another account never inherits visibility.
+export function usePrepGuideAccess(viewerId?: string) {
+  return useSWR<{ allowed: boolean }>(
+    viewerId ? ['/api/guides/servants-prep/access', viewerId] : null,
+    ([url]: [string, string]) => fetcher(url),
+    { ...defaultSWRConfig, revalidateOnFocus: true, revalidateOnMount: true, shouldRetryOnError: false },
+  )
 }
 
 /** Private addresses are requested only while the planner is open. */

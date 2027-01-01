@@ -10,11 +10,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { usePasskeyAvailability, usePasskeys } from '@/lib/swr'
+import { WatchGuideLink } from '@/components/watch-guide-link'
+import { PASSKEY_GUIDE_HREF } from '@/lib/guides'
+import { canViewGuides } from '@/lib/roles'
 import { passkeyRequest, passkeyClientError } from '@/lib/passkey-client'
 
 export function PasskeySettings() {
   const { data: session } = useSession()
-  const { data: availability } = usePasskeyAvailability()
+  const { data: availability, error: availabilityError, mutate: refreshAvailability } = usePasskeyAvailability()
   const { data, error, isLoading, mutate } = usePasskeys(availability?.enabled === true && !session?.impersonating)
   const [supported, setSupported] = useState(false)
   const [name, setName] = useState('')
@@ -22,7 +25,29 @@ export function PasskeySettings() {
   const [removeId, setRemoveId] = useState<string | null>(null)
   useEffect(() => { setSupported(browserSupportsWebAuthn()) }, [])
 
-  if (!availability?.enabled || session?.impersonating) return null
+  if (session?.impersonating) return null
+  const showGuide = Boolean(session?.user && canViewGuides(session.user.role))
+
+  if (!availability?.enabled) {
+    return (
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-3"><CardTitle>Passkeys</CardTitle>{showGuide && <WatchGuideLink href={PASSKEY_GUIDE_HREF} />}</div>
+          <CardDescription>Sign in with your fingerprint, face, device PIN, or security key.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {!availability && !availabilityError ? (
+            <p role="status" className="text-sm">Checking passkey availability…</p>
+          ) : (
+            <>
+              <p role={availabilityError ? 'alert' : 'status'} className="text-sm text-muted-foreground">Passkey setup is currently unavailable. You can still sign in with your password or Google account.</p>
+              <Button type="button" variant="outline" size="sm" onClick={() => void refreshAvailability()}>Check again</Button>
+            </>
+          )}
+        </CardContent>
+      </Card>
+    )
+  }
 
   async function addPasskey(e: React.FormEvent) {
     e.preventDefault()
@@ -52,7 +77,7 @@ export function PasskeySettings() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Passkeys</CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-3"><CardTitle>Passkeys</CardTitle>{showGuide && <WatchGuideLink href={PASSKEY_GUIDE_HREF} />}</div>
         <CardDescription>Sign in with your fingerprint, face, device PIN, or security key.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

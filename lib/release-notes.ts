@@ -31,6 +31,37 @@ export const releaseNotes: ReleaseNote[] = [
     },
   },
   {
+    id: '2026-11-14',
+    date: '2026-11-14',
+    title: 'Passkey guide and more accurate attendance averages',
+    summary: 'Watch a new guide to setting up a passkey, and see Sunday School attendance averages that reflect the children who attend our church.',
+    changes: {
+      new: [
+        'A new captioned guide shows how to create a passkey, sign in with it, and remove it. Select Watch guide beside Passkeys in My account, or find Create and use a passkey in Guides.',
+      ],
+      improved: [
+        'Sunday School attendance averages and weekly trends no longer count children marked as attending another church. Their roster entries and attendance history remain available, and clearing the mark includes their attendance again.',
+        'The Reports year-to-date average now reflects each class’s recorded attendance rather than its total roster size.',
+      ],
+    },
+  },
+  {
+    id: '2026-11-12',
+    date: '2026-11-12',
+    title: 'More guides, church tags, and clearer passkey setup',
+    summary: 'Learn more Sunday School tasks with step-by-step videos, see a child’s other church beside their name, and find passkey setup in My account.',
+    changes: {
+      new: [
+        'Five new Sunday School guides cover learning children’s names, publishing Elementary homework, collecting phone details with Contact update QR, saving memorization scores, and subscribing to class lesson dates and birthdays. Each includes a captioned video, written steps, and help for common questions.',
+        'Sunday School servants can mark that a child attends another church and optionally enter its name or location. A tag beside the child’s name shows the church when known. Edit the child to update or clear it.',
+      ],
+      improved: [
+        'Watch guide links open the relevant tutorial from Children, Homework, Memorization, and the calendar subscription controls.',
+        'My account keeps Passkeys visible, shows when setup is unavailable, and offers Check again. When passkeys are available, you can add one after signing in; your password and Google sign-in remain available.',
+      ],
+    },
+  },
+  {
     id: '2026-11-10',
     date: '2026-11-10',
     title: 'Easier attendance, readings, and class follow-up',

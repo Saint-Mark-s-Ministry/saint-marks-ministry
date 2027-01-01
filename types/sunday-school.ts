@@ -113,6 +113,8 @@ export interface SundaySchoolChild {
   guardianPhone: string | null
   guardianEmail: string | null
   cellPhone: string | null
+  attendsOtherChurch?: boolean
+  otherChurchName?: string | null
   fatherOfConfession: string | null
   notes: string | null
   isActive: boolean
@@ -379,6 +381,8 @@ export interface SundaySchoolClassSummary {
   childCount: number
   sessionCount: number
   attendancePercentage: number
+  /** Recorded child marks eligible for the average, excluding excused marks. */
+  countableAttendanceCount: number
   latestSession: { id: string; date: string; topic: string | null } | null
   attendanceTakenThisWeek: boolean
   canServe: boolean

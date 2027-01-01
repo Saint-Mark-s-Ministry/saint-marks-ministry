@@ -6,9 +6,7 @@ import { AttendanceStatus, LessonStatus, SlipType } from "@prisma/client"
 import { isAdmin, canManageData } from "@/lib/roles"
 import { handleApiError } from "@/lib/api-utils"
 import { blobUploadTarget } from "@/lib/blob-upload"
-
-const ALLOWED_FILE_TYPES = ["image/png", "image/jpeg", "image/jpg", "image/gif", "image/webp", "application/pdf"]
-const MAX_FILE_SIZE = 4.5 * 1024 * 1024 // Vercel's server upload limit
+import { slipFileError } from "@/lib/slip-upload"
 
 const isSlipType = (value: unknown): value is SlipType => Object.values(SlipType).includes(value as SlipType)
 
@@ -32,7 +30,7 @@ export async function GET(request: Request) {
       include: {
         uploader: { select: { id: true, name: true } },
         // Only attendance slips cover lessons
-        ...(type === SlipType.CONFESSION ? {} : {
+        ...(type === SlipType.CONFESSION ? { reviewer: { select: { name: true } } } : {
           attendanceRecords: {
             select: { lesson: { select: { id: true, title: true, lessonNumber: true, scheduledDate: true } } },
             orderBy: { lesson: { scheduledDate: "asc" } },
@@ -68,11 +66,9 @@ export async function POST(request: Request) {
     if (!file || !studentId || !isSlipType(type)) {
       return NextResponse.json({ error: "file, studentId and a valid type are required" }, { status: 400 })
     }
-    if (!ALLOWED_FILE_TYPES.includes(file.type)) {
-      return NextResponse.json({ error: "Please upload a photo (PNG, JPG, WEBP, GIF) or a PDF" }, { status: 400 })
-    }
-    if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json({ error: "File size exceeds 4.5 MB limit" }, { status: 400 })
+    const fileError = slipFileError(file)
+    if (fileError) {
+      return NextResponse.json({ error: fileError }, { status: 400 })
     }
 
     const enrollment = await prisma.studentEnrollment.findUnique({
@@ -107,11 +103,15 @@ export async function POST(request: Request) {
       }
       const key = { studentId_type_periodStart: { studentId, type, periodStart } }
       const existing = await prisma.studentSlip.findUnique({ where: key, select: { imageUrl: true } })
-      const slip = await withUploadedFile(imageUrl => prisma.studentSlip.upsert({
-        where: key,
-        update: { imageUrl, uploadedBy: user.id, createdAt: new Date() },
-        create: { studentId, type, periodStart, imageUrl, uploadedBy: user.id },
-      }))
+      const slip = await withUploadedFile(imageUrl => {
+        const receivedAt = new Date()
+        const data = { imageUrl, uploadedBy: user.id, createdAt: receivedAt, reviewedAt: receivedAt, reviewedBy: user.id }
+        return prisma.studentSlip.upsert({
+          where: key,
+          update: data,
+          create: { ...data, studentId, type, periodStart },
+        })
+      })
       if (existing) {
         await del(existing.imageUrl, { token: process.env.BLOB_READ_WRITE_TOKEN }).catch(() => {})
       }
