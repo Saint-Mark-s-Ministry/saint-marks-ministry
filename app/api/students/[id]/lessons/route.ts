@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { excludeAsyncLessonRecords } from "@/lib/attendance-utils"
+import { getAuthorizationContext, scopeAllows } from "@/lib/authorization"
 
 // GET /api/students/[id]/lessons - Get lessons for a student with their attendance
 export async function GET(
@@ -17,9 +18,15 @@ export async function GET(
 
     const { id: studentId } = await params
 
-    // Students can only view their own lessons
-    if (session.user.role === 'STUDENT' && session.user.id !== studentId) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    // A student may read their own lessons. Anyone else needs current Prep
+    // student scope (staff, or this student's mentor), re-derived from the
+    // database. Checking only the STUDENT role let any other signed-in account,
+    // including a self-registered parent, read any student's attendance.
+    if (session.user.id !== studentId) {
+      const access = await getAuthorizationContext(session.user.id)
+      if (access.disabled || !scopeAllows(access.prepStudentScope, studentId)) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+      }
     }
 
     // Get student's enrollment to determine year level

@@ -2,6 +2,7 @@ import webpush from 'web-push'
 import { prisma } from './prisma'
 import { NotificationType, Prisma, RoleTag, SundaySchoolLevel, YearLevel } from '@prisma/client'
 import { getChildRegistrationReviewerIds } from './sunday-school-access'
+import { pushCategoryByType, type PushNotificationCategory } from './push-notification-categories'
 
 // Configure VAPID keys for web push
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || ''
@@ -23,11 +24,11 @@ interface NotificationPayload {
 /**
  * Send push notification to a specific user (all their subscriptions)
  */
-export async function sendPushToUser(userId: string, payload: NotificationPayload) {
+export async function sendPushToUser(userId: string, category: PushNotificationCategory, payload: NotificationPayload) {
   if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return
 
   const subscriptions = await prisma.pushSubscription.findMany({
-    where: { userId },
+    where: { userId, user: { mutedPushCategories: { none: { category } } } },
   })
 
   const results = await Promise.allSettled(
@@ -81,7 +82,7 @@ async function createNotification({
   })
 
   if (sendPush) {
-    sendPushToUser(userId, {
+    sendPushToUser(userId, pushCategoryByType[type], {
       title,
       body,
       url: url || '/',
@@ -118,7 +119,7 @@ export async function notifySundaySchoolLessonReminder({
   })
   if (result.count === 0) return false
 
-  await sendPushToUser(userId, {
+  await sendPushToUser(userId, 'teachingReminders', {
     title, body, url, tag: id, notificationId: id,
   }).catch(() => {
     // The in-app reminder remains available if push delivery fails.
@@ -152,7 +153,7 @@ export async function notifySundaySchoolAbsence({
     skipDuplicates: true,
   })
   if (result.count === 0) return false
-  await sendPushToUser(userId, { title, body, url, tag: id, notificationId: id }).catch(() => {
+  await sendPushToUser(userId, 'absenceFollowUps', { title, body, url, tag: id, notificationId: id }).catch(() => {
     // The in-app follow-up remains available if push delivery fails.
   })
   return true
@@ -180,7 +181,7 @@ export async function notifySundaySchoolAttendanceReminder({
     skipDuplicates: true,
   })
   if (result.count === 0) return false
-  await sendPushToUser(userId, { title, body, url, tag: id, notificationId: id }).catch(() => {
+  await sendPushToUser(userId, 'rollCallReminders', { title, body, url, tag: id, notificationId: id }).catch(() => {
     // The in-app reminder remains available if push delivery fails.
   })
   return true
@@ -231,7 +232,7 @@ async function createNotifications({
     }))
 
     Promise.allSettled(
-      payloads.map((p) => sendPushToUser(p.userId, p.payload))
+      payloads.map((p) => sendPushToUser(p.userId, pushCategoryByType[type], p.payload))
     ).catch(() => {})
   }
 
@@ -288,10 +289,12 @@ export async function notifyGradePosted({
  * Notify mentors when attendance is recorded for their mentees
  */
 export async function notifyAttendanceRecorded({
+  lessonId,
   lessonTitle,
   lessonDate,
   studentRecords,
 }: {
+  lessonId: string
   lessonTitle: string
   lessonDate: string
   studentRecords: Array<{ studentId: string; studentName: string; status: string }>
@@ -322,25 +325,43 @@ export async function notifyAttendanceRecorded({
   for (const [mentorId, mentees] of mentorMentees) {
     const absentCount = mentees.filter((m) => m.status === 'ABSENT').length
     const lateCount = mentees.filter((m) => m.status === 'LATE').length
+    const excusedCount = mentees.filter((m) => m.status === 'EXCUSED').length
 
     let body = `Attendance recorded for "${lessonTitle}" (${lessonDate}). `
-    if (absentCount > 0 || lateCount > 0) {
+    if (absentCount > 0 || lateCount > 0 || excusedCount > 0) {
       const parts = []
       if (absentCount > 0) parts.push(`${absentCount} absent`)
       if (lateCount > 0) parts.push(`${lateCount} late`)
+      if (excusedCount > 0) parts.push(`${excusedCount} excused`)
       body += `Your mentees: ${parts.join(', ')}.`
     } else {
       body += `All ${mentees.length} of your mentees were present.`
     }
 
-    await createNotification({
-      userId: mentorId,
-      type: NotificationType.ATTENDANCE_RECORDED,
-      title: 'Attendance Update',
-      body,
-      url: '/dashboard/mentor/my-mentees',
-      metadata: { lessonTitle, mentees },
+    const title = 'Attendance Update'
+    const url = '/dashboard/mentor/my-mentees'
+    const notification = await prisma.$transaction(async tx => {
+      const claimed = await tx.prepAttendanceNotice.createMany({
+        data: [{ lessonId, userId: mentorId }],
+        skipDuplicates: true,
+      })
+      if (claimed.count === 0) return null
+      return tx.notification.create({
+        data: {
+          userId: mentorId,
+          type: NotificationType.ATTENDANCE_RECORDED,
+          title,
+          body,
+          url,
+          metadata: { lessonId, lessonTitle, mentees },
+        },
+      })
     })
+    if (notification) {
+      await sendPushToUser(mentorId, 'attendance', {
+        title, body, url, tag: `prep-attendance:${lessonId}`, notificationId: notification.id,
+      }).catch(() => {})
+    }
   }
 }
 
@@ -617,7 +638,7 @@ async function deliverServantApplicationNotifications(
   // In-app records are committed above. Browser push remains best-effort and
   // cannot affect whether the bell notification exists.
   void Promise.allSettled(notifications.map((notification) =>
-    sendPushToUser(notification.userId, {
+    sendPushToUser(notification.userId, pushCategoryByType[notification.type], {
       title: notification.title,
       body: notification.body,
       url: notification.url || '/',

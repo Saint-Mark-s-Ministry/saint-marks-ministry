@@ -12,7 +12,7 @@ import {
   resolveMinistry,
   type Ministry,
 } from '@/lib/navigation'
-import { useDigitalExams, useSundaySchoolAttendanceReminders } from '@/lib/swr'
+import { useDigitalExams, useRetreatAvailability, useSundaySchoolAttendanceReminders } from '@/lib/swr'
 import { clearContactBookFilters } from '@/hooks/useContactBookFilters'
 import { Sidebar } from './sidebar'
 import { TopBar } from './top-bar'
@@ -41,7 +41,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (pathname !== '/dashboard/contact-book') clearContactBookFilters()
   }, [pathname])
   const router = useRouter()
-  const { data: openExams } = useDigitalExams(status === 'authenticated' && session?.user?.role === 'STUDENT')
+  const isStudent = status === 'authenticated' && session?.user?.role === 'STUDENT'
+  const { data: openExams } = useDigitalExams(isStudent)
+  const { data: retreat } = useRetreatAvailability(isStudent ? session.user.id : undefined)
   // Same request as the reminder banner, so the Attendance count costs nothing extra.
   const { data: attendanceReminders } = useSundaySchoolAttendanceReminders(
     status === 'authenticated' && pathname.startsWith('/dashboard/servants') ? session?.user?.id : undefined
@@ -120,7 +122,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const ministry = resolveMinistry(user, pathname, ministryContext?.userId === user.id ? ministryContext.ministry : undefined)
-  const groups = navigationFor(user, ministry).map(group => ({
+  const groups = navigationFor({ ...user, retreatAvailable: retreat?.available }, ministry).map(group => ({
     ...group,
     items: group.items
       .filter(item => item.href !== '/dashboard/student/exams' || !!openExams?.exams.length)

@@ -18,8 +18,11 @@ import {
   canStudentUploadConfessionSlip,
   getConfessionPeriodStatus,
   getConfessionPeriods,
+  getMentorFormPeriodStart,
   getStudentStart,
 } from "@/lib/confession"
+
+import { getConfessionMentorForms } from "@/lib/confession-mentor-forms"
 
 class SlipConflictError extends Error {}
 
@@ -47,16 +50,18 @@ async function studentAccess(write = false) {
     }),
   ])
   const active = !!enrollment?.isActive && enrollment.status === "ACTIVE"
-  return { user, enrollment: active ? enrollment : null, year }
+  const mentorForms = active && year ? await getConfessionMentorForms(year, user.id) : []
+  const mentorForm = mentorForms[0] ?? null
+  return { user, enrollment: active ? enrollment : null, year, mentorForm }
 }
 
 // GET /api/slips/mine - The active year, when the student's program started,
 // and the confession slips on file for them.
 export async function GET() {
   try {
-    const { user, enrollment, year } = await studentAccess()
+    const { user, enrollment, year, mentorForm } = await studentAccess()
     if (!enrollment || !year) {
-      return NextResponse.json({ enrolled: !!enrollment, year, studentStart: null, slips: [] }, { headers: { "Cache-Control": "private, no-store" } })
+      return NextResponse.json({ enrolled: !!enrollment, year, studentStart: null, mentorForm, slips: [] }, { headers: { "Cache-Control": "private, no-store" } })
     }
 
     const slips = await prisma.studentSlip.findMany({
@@ -70,6 +75,7 @@ export async function GET() {
         enrolled: true,
         year,
         studentStart: getStudentStart(enrollment).toISOString(),
+        mentorForm,
         slips: slips.map(({ uploadedBy, ...slip }) => ({ ...slip, uploadedByMe: uploadedBy === user.id })),
       },
       { headers: { "Cache-Control": "private, no-store" } }
@@ -82,7 +88,7 @@ export async function GET() {
 // POST /api/slips/mine - Upload a confession slip (multipart: file, periodStart)
 export async function POST(request: Request) {
   try {
-    const { user, enrollment, year } = await studentAccess(true)
+    const { user, enrollment, year, mentorForm } = await studentAccess(true)
     if (!enrollment || !year) {
       return NextResponse.json({ error: "You need an active Servants Prep enrollment to upload a slip" }, { status: 403 })
     }
@@ -98,13 +104,15 @@ export async function POST(request: Request) {
     }
 
     const requested = new Date(String(form.get("periodStart") || ""))
-    const period = isNaN(requested.getTime())
-      ? undefined
-      : getConfessionPeriods(year).find(p => p.start.getTime() === requested.getTime())
+    const periods = getConfessionPeriods(year)
+    const period = periods.find(p => p.start.getTime() === requested.getTime())
     if (!period) {
       return NextResponse.json({ error: "Choose a confession period from this academic year" }, { status: 400 })
     }
-    if (!canStudentUploadConfessionSlip(getConfessionPeriodStatus(period, getStudentStart(enrollment), undefined))) {
+    const start = getStudentStart(enrollment)
+    const mentorFormPeriodStart = mentorForm ? getMentorFormPeriodStart(periods, start) : undefined
+    const status = getConfessionPeriodStatus(period, start, undefined, new Date(), mentorFormPeriodStart)
+    if (!canStudentUploadConfessionSlip(status)) {
       return NextResponse.json({ error: "This period doesn't need a slip" }, { status: 400 })
     }
 

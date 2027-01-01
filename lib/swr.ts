@@ -1,8 +1,10 @@
 import type { SundaySchoolCheckIns } from '@/types/sunday-school-check-ins'
 import { SUNDAY_SCHOOL_ATTENDANCE_REMINDERS_URL } from '@/types/sunday-school-attendance-reminders'
 import type { ContactBookResponse } from '@/lib/contact-book'
+import { RETREAT_REGISTRATION_API } from '@/lib/retreat-registration'
 import type { MenteeAttendanceHistory } from '@/types/mentee-attendance'
 import type { StudentHistory, StudentHistoryTarget } from '@/lib/student-history'
+import type { PushNotificationCategory } from '@/lib/push-notification-categories'
 import { LITURGICAL_API_VERSION, type DailyReadings, type LiturgicalCalendarDay, type LiturgicalCalendarResponse, type LiturgicalDay, type LiturgicalLanguage } from '@/lib/liturgical'
 import useSWR, { SWRConfiguration, mutate } from 'swr'
 import useSWRMutation from 'swr/mutation'
@@ -27,6 +29,16 @@ export const defaultSWRConfig: SWRConfiguration = {
   revalidateOnReconnect: true, // Refetch when network reconnects
   dedupingInterval: 5000, // Dedupe requests within 5 seconds
   errorRetryCount: 3, // Retry failed requests 3 times
+}
+
+export const pushPreferencesUrl = '/api/notifications/preferences'
+
+export function usePushPreferences(userId: string) {
+  return useSWR<{ mutedCategories: PushNotificationCategory[] }>(
+    [pushPreferencesUrl, userId],
+    ([url]: [string, string]) => fetcher(url),
+    { ...defaultSWRConfig, revalidateOnFocus: true },
+  )
 }
 
 export function useStudentHistory(target: StudentHistoryTarget, viewerId?: string) {
@@ -396,6 +408,14 @@ export function useMakeupExamScores(examId: string) {
 
 export function refreshMakeupExamScores(examId: string) {
   return mutate(`/api/exams/${examId}/makeup-scores`)
+}
+
+export function useRetreatAvailability(userId?: string) {
+  return useSWR<{ available: boolean }>(
+    userId ? [RETREAT_REGISTRATION_API, userId] : null,
+    ([url]: [string, string]) => fetcher(url),
+    { ...defaultSWRConfig, revalidateOnFocus: true, refreshInterval: 60_000 },
+  )
 }
 
 export function useDigitalExams(enabled = true) {

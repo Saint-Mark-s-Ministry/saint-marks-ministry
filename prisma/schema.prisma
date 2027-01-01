@@ -391,6 +391,11 @@ model User {
   // Push notification relations
   pushSubscriptions PushSubscription[]
   notifications     Notification[]
+  mutedPushCategories MutedPushCategory[]
+  prepAttendanceNotices PrepAttendanceNotice[]
+
+  // Servants Prep retreat registrations
+  retreatRegistrations RetreatRegistration[]
 
   // Additive identity/authorization foundation. These relations become the
   // source of truth only after the compatibility backfill is reconciled.
@@ -584,6 +589,7 @@ model Lesson {
   examSection       ExamSection           @relation(fields: [examSectionId], references: [id])
   creator           User?                 @relation("CreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
   attendanceRecords AttendanceRecord[]
+  attendanceNotices PrepAttendanceNotice[]
   resources         LessonResource[]
   legacyAsyncNotes  AsyncNoteSubmission[] @ignore
 
@@ -1610,6 +1616,49 @@ model InviteCode {
   @@index([expiresAt])
 }
 
+model Retreat {
+  id           String   @id @default(cuid())
+  title        String
+  location     String?
+  startsOn     DateTime? @db.Date
+  endsOn       DateTime? @db.Date
+  opensOn      DateTime? @db.Date
+  closesOn     DateTime? @db.Date
+  flyerPhoto   Bytes?
+  flyerContentType String?
+  flyerUpdatedAt DateTime?
+  blankSlipUrl String?
+  registrations RetreatRegistration[]
+
+  @@index([startsOn])
+}
+
+model RetreatRegistration {
+  retreatKey                String
+  userId                    String
+  registeredAt              DateTime @default(now())
+  fullName                  String?
+  phone                     String?
+  shirtSize                 String?
+  crewneckSize              String?
+  permissionSlip            Bytes?
+  permissionSlipContentType String?
+  trackingCheckbox          Boolean?
+  paid                      String?
+  paymentAmount             Decimal? @db.Decimal(10, 2)
+  paymentReceivedBy         String?
+  paymentMethod             String?
+  cabinAssignment           String?
+  attendeeRole              String?
+  attended                  Boolean?
+  user                      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  retreat                    Retreat @relation(fields: [retreatKey], references: [id], onDelete: Restrict)
+
+  @@id([retreatKey, userId])
+  @@index([userId])
+}
+
 model RegistrationSubmission {
   id           String             @id @default(cuid())
   inviteCodeId String
@@ -2022,6 +2071,25 @@ model Notification {
   @@index([userId, isRead])
   @@index([userId, createdAt])
   @@index([createdAt])
+}
+
+model MutedPushCategory {
+  userId   String
+  category String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, category])
+}
+
+// Keep the delivery record even after the recipient dismisses the notification.
+model PrepAttendanceNotice {
+  lessonId String
+  userId   String
+  lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([lessonId, userId])
+  @@index([userId])
 }
 
 /// Shared fixed-window counters for login and password-reset rate limits (lib/rate-limit.ts).

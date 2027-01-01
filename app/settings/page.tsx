@@ -14,6 +14,7 @@ import { Camera, Trash2 } from 'lucide-react'
 import { ImageCropDialog } from '@/components/image-crop-dialog'
 import { PageHeader } from '@/components/ds/page-header'
 import { PasskeySettings } from '@/components/passkey-settings'
+import { PushPreferences } from '@/components/notifications/push-preferences'
 
 export default function SettingsPage() {
   const { data: session, status, update } = useSession()
@@ -208,7 +209,7 @@ export default function SettingsPage() {
     <div className="flex min-w-0 flex-col">
       <div className="w-full max-w-3xl space-y-5">
         {/* Header */}
-        <PageHeader title="My account" meta={['Profile, name, password and passkeys']} />
+        <PageHeader title="My account" meta={['Profile, security and notifications']} />
 
         {/* Account Info */}
         <Card>
@@ -325,6 +326,10 @@ export default function SettingsPage() {
 
         {/* Change Password */}
         <PasskeySettings />
+
+        {session?.user && (
+          <PushPreferences key={session.user.id} userId={session.user.id} readOnly={!!session.impersonating} />
+        )}
 
         <Card>
           <CardHeader>

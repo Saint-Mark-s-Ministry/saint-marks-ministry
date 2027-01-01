@@ -6,6 +6,7 @@ import { AttendanceStatus, LessonStatus, SlipType } from "@prisma/client"
 import { isAdmin, canManageData } from "@/lib/roles"
 import { handleApiError } from "@/lib/api-utils"
 import { blobUploadTarget } from "@/lib/blob-upload"
+import { getConfessionMentorForms } from "@/lib/confession-mentor-forms"
 import { slipFileError } from "@/lib/slip-upload"
 
 const isSlipType = (value: unknown): value is SlipType => Object.values(SlipType).includes(value as SlipType)
@@ -21,6 +22,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const type = searchParams.get("type")
     const studentId = searchParams.get("studentId")
+    const academicYearId = searchParams.get("academicYearId")
 
     const slips = await prisma.studentSlip.findMany({
       where: {
@@ -39,6 +41,15 @@ export async function GET(request: Request) {
       },
       orderBy: { createdAt: "desc" },
     })
+
+    if (type === SlipType.CONFESSION && academicYearId) {
+      const year = await prisma.academicYear.findUnique({
+        where: { id: academicYearId },
+        select: { id: true, startDate: true, endDate: true },
+      })
+      const mentorForms = year ? await getConfessionMentorForms(year, studentId || undefined) : []
+      return NextResponse.json({ slips, mentorForms })
+    }
 
     return NextResponse.json(slips)
   } catch (error: unknown) {

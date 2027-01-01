@@ -1,0 +1,15 @@
+ALTER TABLE "RetreatRegistration"
+    ADD COLUMN "fullName" TEXT,
+    ADD COLUMN "phone" TEXT,
+    ADD COLUMN "shirtSize" TEXT,
+    ADD COLUMN "crewneckSize" TEXT,
+    ADD COLUMN "permissionSlip" BYTEA,
+    ADD COLUMN "permissionSlipContentType" TEXT,
+    ADD COLUMN "trackingCheckbox" BOOLEAN,
+    ADD COLUMN "paid" TEXT,
+    ADD COLUMN "paymentAmount" DECIMAL(10, 2),
+    ADD COLUMN "paymentReceivedBy" TEXT,
+    ADD COLUMN "paymentMethod" TEXT,
+    ADD COLUMN "cabinAssignment" TEXT,
+    ADD COLUMN "attendeeRole" TEXT,
+    ADD COLUMN "attended" BOOLEAN;

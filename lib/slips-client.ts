@@ -6,6 +6,16 @@ export function useSlips<T>(type: 'ATTENDANCE' | 'CONFESSION', studentId?: strin
   return useSWR<T[]>(`/api/slips?type=${type}${studentId ? `&studentId=${studentId}` : ''}`, fetcher, defaultSWRConfig)
 }
 
+export function useConfessionTrackerSlips<T>(academicYearId: string, studentId?: string) {
+  const query = new URLSearchParams({ type: 'CONFESSION', academicYearId })
+  if (studentId) query.set('studentId', studentId)
+  return useSWR<{ slips: T[]; mentorForms: { studentId: string; url: string | null }[] }>(
+    academicYearId ? `/api/slips?${query}` : null,
+    fetcher,
+    defaultSWRConfig,
+  )
+}
+
 export interface MyConfessionSlip {
   id: string
   periodStart: string
@@ -19,6 +29,7 @@ export interface MyConfessionSlips {
   enrolled: boolean
   year: { id: string; name: string; startDate: string; endDate: string } | null
   studentStart: string | null
+  mentorForm: { url: string | null } | null
   slips: MyConfessionSlip[]
 }
 
