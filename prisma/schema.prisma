@@ -224,6 +224,7 @@ enum SundaySchoolVisitationStatus {
 }
 
 enum SundaySchoolPhoneCallOutcome {
+  TEXT_MESSAGE_SENT
   CONNECTED
   LEFT_VOICEMAIL
   NO_ANSWER

@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { getCheckInWeek } from '@/lib/sunday-school-check-ins'
 
 export const CALL_OUTCOME_LABELS: Record<SundaySchoolPhoneCallOutcome, string> = {
+  TEXT_MESSAGE_SENT: 'Text message sent',
   CONNECTED: 'Connected', LEFT_VOICEMAIL: 'Left voicemail', NO_ANSWER: 'No answer', OTHER: 'Other',
 }
 
@@ -31,6 +32,7 @@ export function SundaySchoolCareEditor({ childId, allowVisits = true, onSaved }:
   const [privateNote, setPrivateNote] = useState('')
   const [saving, setSaving] = useState(false)
   const call = kind === 'call'
+  const textMessage = call && outcome === SundaySchoolPhoneCallOutcome.TEXT_MESSAGE_SENT
   const limit = call ? 500 : 5000
   const selectClass = 'h-11 w-full rounded-md border border-line-strong bg-surface px-3 text-[15px] md:h-8 md:text-[13px]'
 
@@ -46,7 +48,7 @@ export function SundaySchoolCareEditor({ childId, allowVisits = true, onSaved }:
       if (!response.ok) throw new Error(body.error || 'Could not save the entry')
       setNote('')
       setPrivateNote('')
-      toast.success(call ? 'Phone call logged' : 'Visitation saved')
+      toast.success(call ? (textMessage ? 'Text message logged' : 'Phone call logged') : 'Visitation saved')
       await Promise.all([
         onSaved(),
         mutateCache('/api/sunday-school/visitations?view=follow-up'),
@@ -62,10 +64,11 @@ export function SundaySchoolCareEditor({ childId, allowVisits = true, onSaved }:
 
   return (
     <form onSubmit={save} className="space-y-4 rounded-lg border border-line bg-hover/40 p-4">
-      {allowVisits ? <Segmented label="Log contact" value={kind} onChange={setKind} options={[{ value: 'call', label: 'Phone call' }, { value: 'visit', label: 'Visit' }]} /> : <h3 className="text-sm font-semibold">Log a phone call</h3>}
+      {allowVisits ? <Segmented label="Log contact" value={kind} onChange={setKind} options={[{ value: 'call', label: 'Call or text' }, { value: 'visit', label: 'Visit' }]} /> : <h3 className="text-sm font-semibold">Log a call or text</h3>}
+      {call && <p className="text-xs text-ink-3">Choose “Text message sent” under Outcome to record a message you already sent. This does not send a message.</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {(call || status === 'DONE') && <div className="space-y-1.5">
-          <Label htmlFor={`${id}-date`}>{call ? 'Date called' : 'Date visited'}</Label>
+          <Label htmlFor={`${id}-date`}>{call ? (textMessage ? 'Date sent' : 'Date called') : 'Date visited'}</Label>
           <Input id={`${id}-date`} type="date" value={date} max={today} required disabled={saving} onChange={event => setDate(event.target.value)} />
         </div>}
         <div className="space-y-1.5">
@@ -78,7 +81,7 @@ export function SundaySchoolCareEditor({ childId, allowVisits = true, onSaved }:
         </div>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor={`${id}-note`}>{call ? 'Call note' : 'Visit notes (optional)'}</Label>
+        <Label htmlFor={`${id}-note`}>{call ? (textMessage ? 'Text message note' : 'Call note') : 'Visit notes (optional)'}</Label>
         <Textarea id={`${id}-note`} value={note} disabled={saving} onChange={event => setNote(event.target.value)} placeholder="Conversation summary or next step…" rows={3} required={call} maxLength={limit} />
         <p className="text-right text-xs text-ink-3">{note.length}/{limit.toLocaleString()}</p>
       </div>
@@ -88,7 +91,7 @@ export function SundaySchoolCareEditor({ childId, allowVisits = true, onSaved }:
         <p className="text-xs text-ink-3">Only priests and the author can read this note. Super Admins cannot read confidential notes.</p>
       </div>}
       <div className="flex justify-end">
-        <Button type="submit" disabled={saving || ((call || status === 'DONE') && !date) || (call && !note.trim()) || note.length > limit}>{saving ? 'Saving…' : call ? 'Save call' : 'Save visit'}</Button>
+        <Button type="submit" disabled={saving || ((call || status === 'DONE') && !date) || (call && !note.trim()) || note.length > limit}>{saving ? 'Saving…' : call ? (textMessage ? 'Save text' : 'Save call') : 'Save visit'}</Button>
       </div>
     </form>
   )
