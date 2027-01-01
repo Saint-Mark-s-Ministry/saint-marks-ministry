@@ -28,6 +28,8 @@ export const lessonGuideSteps = [
 
 export const QR_ATTENDANCE_GUIDE_ID = 'sunday-school-qr-attendance'
 export const ATTENDANCE_GUIDE_ID = 'sunday-school-weekly-attendance'
+export const VISITATION_GUIDE_ID = 'sunday-school-visitation-map'
+export const VISITATION_GUIDE_HREF = `${GUIDES_HREF}#${VISITATION_GUIDE_ID}`
 export const CARE_GUIDE_ID = 'sunday-school-class-follow-up'
 export const QR_ATTENDANCE_GUIDE_HREF = `${GUIDES_HREF}#${QR_ATTENDANCE_GUIDE_ID}`
 export const ATTENDANCE_GUIDE_HREF = `${GUIDES_HREF}#${ATTENDANCE_GUIDE_ID}`
@@ -121,6 +123,25 @@ export const sundaySchoolGuides: PortalGuide[] = [
       { title: 'Does No answer count as a call?', description: 'All saved call outcomes count as an attempt for the weekly check-in. Use the actual outcome; a logged attempt does not mean a conversation took place.' },
       { title: 'Mine is empty.', description: 'Check Your class. Mine shows children assigned to you for check-in responsibility. Use All children or ask your class coordinator about the assignment.' },
       { title: 'Does a call remove someone from Needs a call or visit?', description: 'That list is based on attendance and priority visits. Logging a call updates the call history and weekly check-in status; the attendance or priority reason may remain.' },
+    ],
+  },
+  {
+    id: VISITATION_GUIDE_ID,
+    title: 'Plan a visitation route',
+    description: 'Choose homes, check their pins, and open your trip in Google Maps or Apple Maps.',
+    seconds: 39, media: 'sunday-school-visitation-map',
+    openHref: '/dashboard/servants/visitations', openLabel: 'Open Visits & calls',
+    phoneNote: 'Open More → Care → Visits & calls. Choose Plan visitation map, then scroll below the homes. In Open in Maps, choose Waze & other apps to send one stop at a time. If your app is missing, copy the location and paste it into the app.',
+    steps: [
+      { title: 'Choose homes', description: 'In Care, open Visits & calls and choose Plan visitation map. Search by name or address and select up to five homes. Children at the same address share one stop.' },
+      { title: 'Check the pins', description: 'Matching New Jersey addresses appear automatically. For a missing pin, select Place pin and tap the location. Use Move pin to correct a match.' },
+      { title: 'Arrange the trip', description: 'With at least three pinned homes, choose Suggest route. It keeps your first stop and minimizes straight-line distance. Drag a stop by its handle to adjust the order. For keyboard control, press Space, use the arrow keys, and press Space again.' },
+      { title: 'Open directions', description: 'Choose Open in Maps for the whole trip in Google Maps or Apple Maps. For Waze or another navigation app, select one stop at a time. Check your stops and keep the route link private.' },
+    ],
+    help: [
+      { title: 'Why is a pin missing?', description: 'Check the street number, street name, city and state. If the address is outside New Jersey or the match is uncertain, place the pin manually.' },
+      { title: 'What do the dashed lines show?', description: 'They connect the stops in visit order. Your maps app calculates the driving directions.' },
+      { title: 'Will my trip be saved?', description: 'Closing the planner clears the trip and any manual pin changes.' },
     ],
   },
 ]

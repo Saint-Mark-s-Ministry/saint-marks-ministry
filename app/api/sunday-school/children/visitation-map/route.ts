@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-utils'
 import { getAuthorizationContext, scopeIdWhere } from '@/lib/authorization'
+import { lookupVisitationAddresses } from '@/lib/visitation-addresses'
 import { prisma } from '@/lib/prisma'
 import { familyDetailOverrides } from '@/lib/sunday-school-family'
 
@@ -20,24 +21,45 @@ export const GET = withAuth(async (user) => {
       },
     },
     select: {
-      id: true, firstName: true, lastName: true, familyDetailsOverrides: true,
+      id: true,
+      firstName: true,
+      lastName: true,
+      familyDetailsOverrides: true,
       class: { select: { id: true, name: true } },
       family: { select: { homeAddress: true } },
     },
     orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
   })
-  return NextResponse.json({
-    viewerId: user.id,
-    children: children.flatMap(child => {
-      if (!child.class) return []
-      const overrides = familyDetailOverrides(child.familyDetailsOverrides)
-      const homeAddress = child.family
-        ? (Object.hasOwn(overrides, 'homeAddress') ? overrides.homeAddress ?? null : child.family.homeAddress)
-        : null
-      return [{
-        id: child.id, firstName: child.firstName, lastName: child.lastName,
-        classId: child.class.id, className: child.class.name, homeAddress,
-      }]
-    }),
-  }, { headers: { 'Cache-Control': 'private, no-store' } })
+  const roster = children.flatMap((child) => {
+    if (!child.class) return []
+    const overrides = familyDetailOverrides(child.familyDetailsOverrides)
+    const homeAddress = child.family
+      ? Object.hasOwn(overrides, 'homeAddress')
+        ? (overrides.homeAddress ?? null)
+        : child.family.homeAddress
+      : null
+    return [
+      {
+        id: child.id,
+        firstName: child.firstName,
+        lastName: child.lastName,
+        classId: child.class.id,
+        className: child.class.name,
+        homeAddress,
+      },
+    ]
+  })
+  const points = await lookupVisitationAddresses(
+    roster.flatMap((child) => (child.homeAddress ? [child.homeAddress] : [])),
+  )
+  return NextResponse.json(
+    {
+      viewerId: user.id,
+      children: roster.map((child) => {
+        const point = child.homeAddress && points.get(child.homeAddress)
+        return point ? { ...child, point } : child
+      }),
+    },
+    { headers: { 'Cache-Control': 'private, no-store' } },
+  )
 })

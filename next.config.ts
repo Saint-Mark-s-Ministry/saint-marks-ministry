@@ -14,6 +14,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  outputFileTracingIncludes: {
+    "/api/sunday-school/children/visitation-map": ["./private/visitation-addresses/nj.bin"],
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }]
   },

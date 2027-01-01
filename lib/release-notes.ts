@@ -17,6 +17,20 @@ export interface ReleaseNote {
 // Confirm this entry's date when the weekly release is deployed.
 export const releaseNotes: ReleaseNote[] = [
   {
+    id: '2026-12-31-visitation-map',
+    date: '2026-12-31',
+    title: 'Plan Sunday School visits on a map',
+    summary: 'Choose homes in Care, check their locations, and open your trip in Google Maps or Apple Maps.',
+    changes: {
+      new: [
+        'In Care → Visits & calls, choose Plan visitation map. Select up to five homes. Matching New Jersey addresses get pins automatically, and you can place or move a pin yourself.',
+        'Drag stops into your preferred order, or choose Suggest route for three or more pinned homes. It keeps your first stop and minimizes straight-line distance. Choose Open in Maps for driving directions.',
+        'For Waze and other phone apps, choose Waze & other apps under Open in Maps. Pick a stop to open, share, or copy its location.',
+        'Watch Plan a visitation route in Guides for a walkthrough of the map and trip controls.',
+      ],
+    },
+  },
+  {
     id: '2026-11-10',
     date: '2026-11-10',
     title: 'Easier attendance, readings, and class follow-up',

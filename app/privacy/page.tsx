@@ -12,7 +12,7 @@ export function PrivacyPageContent() {
       eyebrow="Privacy"
       title="Privacy Policy"
       description="This policy explains how information is handled when families, students, servants, mentors, clergy, and administrators use the ministry portal and associated mobile app."
-      lastUpdated="October 14, 2026"
+      lastUpdated="December 31, 2026"
       sections={[
         {
           title: 'Who operates the portal and what this policy covers',
@@ -51,7 +51,7 @@ export function PrivacyPageContent() {
               <p>
                 Sunday School records may include a child&apos;s name, date of birth, cell number where appropriate,
                 father-of-confession information, grade or level, class and yearly enrollment, attendance,
-                visitation status, phone call follow-up dates, outcomes, callers and notes, guardian contact information and relationship, servant assignments and
+                home addresses, visitation status, phone call follow-up dates, outcomes, callers and notes, guardian contact information and relationship, servant assignments and
                 attendance, lesson plans, registrations, feedback, related notes, and
                 confidential pastoral notes restricted to their authors and clergy with active Priest access.
                 Roster imports may also record source filename, row outcomes, and import history.
@@ -154,6 +154,35 @@ export function PrivacyPageContent() {
                 connection with a transition to a successor church-operated service. We do not sell personal
                 information, share it for cross-context behavioral advertising, or use ministry records for
                 targeted advertising.
+              </p>
+            </>
+          ),
+        },
+        {
+          title: 'Sunday School visitation maps',
+          content: (
+            <>
+              <p>
+                When an authorized user opens the visitation planner, the portal checks which classes they
+                can access. It matches home addresses against a local copy of public address data from
+                New Jersey’s Office of Information Technology, Office of GIS (NJOGIS). The portal does
+                not send family addresses to NJOGIS for lookup. The planner keeps the trip and any manual
+                pin adjustments in memory until the user closes it.
+              </p>
+              <p>
+                The browser requests street maps from VersaTiles as the user views or moves the map.
+                These requests reveal the area and zoom level being viewed, which may include the area
+                around selected homes. VersaTiles receives the browser’s IP address and technical
+                information. The requests do not include names, street addresses, or ministry notes.
+              </p>
+              <p>
+                When a user chooses Google Maps or Apple Maps for directions, the selected service
+                receives the stops in visit order. The portal sends the coordinates of each pin or the
+                street address of a home without a pin. It does not send children’s names, contact
+                details, or notes. The maps service applies its own privacy policy and may retain the
+                trip. For Waze and other apps, the user can send one location at a time. The device may
+                keep a copy of a location if the user copies it to the clipboard. Anyone with the route
+                link may be able to see the locations.
               </p>
             </>
           ),
