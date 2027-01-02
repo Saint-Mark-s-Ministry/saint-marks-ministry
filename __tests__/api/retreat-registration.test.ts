@@ -29,7 +29,8 @@ vi.mock('@/lib/mail/send', () => ({ sendEmail: mocks.sendEmail }))
 function register(extra: Record<string, string> = {}) {
   const fields = {
     retreatKey: 'spring',
-    fullName: 'Test Attendee',
+    firstName: 'Test',
+    lastName: 'Attendee',
     phone: '555-0100',
     shirtSize: 'M',
     crewneckSize: 'L',
@@ -53,14 +54,27 @@ describe('retreat invitations', () => {
     mocks.sendEmail.mockResolvedValue({ status: 'sent' })
   })
 
+  it.each<Record<string, string>>([
+    { firstName: '  ' },
+    { lastName: '' },
+    { firstName: '', lastName: '', fullName: 'Test Attendee' },
+    { firstName: 'A'.repeat(160) },
+  ])('rejects invalid name fields %o before consuming a guest code or saving a registration', async names => {
+    expect((await register({ email: 'guest@example.test', code: '123456', ...names })).status).toBe(400)
+    expect(mocks.tx.retreatGuestCode.deleteMany).not.toHaveBeenCalled()
+    mocks.viewer.mockResolvedValue({ user: { id: 'mine' }, isStudent: false, readOnly: false })
+    expect((await register(names)).status).toBe(400)
+    expect(mocks.tx.retreatRegistration.createMany).not.toHaveBeenCalled()
+  })
+
   it('uses the authenticated account and ignores a submitted role or identity', async () => {
     mocks.viewer.mockResolvedValue({ user: { id: 'mine' }, isStudent: true, readOnly: false })
     expect((await register({ userId: 'other', attendeeRole: 'Servant' })).status).toBe(400)
     expect(mocks.tx.retreatRegistration.createMany).not.toHaveBeenCalled()
     mocks.viewer.mockResolvedValue({ user: { id: 'mine' }, isStudent: false, canManageRoster: true, readOnly: false })
-    expect((await register({ userId: 'other' })).status).toBe(200)
+    expect((await register({ userId: 'other', firstName: '  Test ', lastName: ' Van  Dyke ' })).status).toBe(200)
     expect(mocks.tx.retreatRegistration.createMany).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ userId: 'mine', attendeeRole: 'Servant' }),
+      data: expect.objectContaining({ userId: 'mine', attendeeRole: 'Servant', fullName: 'Test Van Dyke' }),
     }))
   })
 

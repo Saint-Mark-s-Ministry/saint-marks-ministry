@@ -64,6 +64,7 @@ export async function RetreatSignup({ retreat, viewer, today }: {
     where: { retreatKey_userId: { retreatKey: retreat.id, userId: viewer.user.id } },
     select: { fullName: true, phone: true, shirtSize: true, crewneckSize: true, permissionSlipContentType: true },
   }) : null
+  const [firstName, ...lastName] = (registration?.fullName || viewer?.user.name || '').trim().split(/\s+/)
 
   return (
     <div className="flex flex-col gap-4">
@@ -107,10 +108,14 @@ export async function RetreatSignup({ retreat, viewer, today }: {
               <p className="break-words text-sm text-ink-2 sm:col-span-2">{viewer.user.email}</p>
             ) : <GuestFields retreatKey={retreat.id} />}
             <label className={fieldClassName}>
-              Full name
-              <Input name="fullName" autoComplete="name" defaultValue={registration?.fullName || viewer?.user.name || ''} maxLength={160} required />
+              First name
+              <Input name="firstName" autoComplete="given-name" defaultValue={firstName} maxLength={160} required />
             </label>
             <label className={fieldClassName}>
+              Last name
+              <Input name="lastName" autoComplete="family-name" defaultValue={lastName.join(' ')} maxLength={160} required />
+            </label>
+            <label className={`${fieldClassName} sm:col-span-2`}>
               Phone number
               <Input name="phone" type="tel" autoComplete="tel" defaultValue={registration?.phone || viewer?.user.phone || ''} maxLength={40} required />
             </label>
