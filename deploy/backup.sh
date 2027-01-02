@@ -22,3 +22,7 @@ mv "$name.files.partial" "$name.files.tar.gz"
 mv "$name.db.partial" "$name.dump" # last, so a .dump always has its files
 find /backups -type f \( -name '*.dump' -o -name '*.files.tar.gz' \) -mtime +14 -delete
 echo "backup ok: $name.dump"
+# Optional check-in after a good backup, so a monitor can alert when none comes.
+if [ -n "${BACKUP_PING_URL:-}" ]; then
+  wget -q -T 20 -O /dev/null --post-data '' "$BACKUP_PING_URL" || echo "backup check-in failed"
+fi
