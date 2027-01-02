@@ -1,0 +1,42 @@
+# Keys for the real app, copied from Vercel (Settings, Environment Variables,
+# Production). Paste each value between its single quotes, all on one line.
+# Saving this file restarts the app with the new values within 5 minutes.
+# Never commit, email or message the filled-in copy.
+
+# Keep these two exactly the same as on Vercel: a different NEXTAUTH_SECRET signs
+# everyone out, and without SP_GUIDE_MEDIA_KEY the guide files can't be opened.
+NEXTAUTH_SECRET=''
+SP_GUIDE_MEDIA_KEY=''
+
+# Email
+RESEND_API_KEY=''
+EMAIL_FROM=''
+
+# Passkeys
+PASSKEY_RP_ID=''
+PASSKEY_ORIGIN=''
+
+# Push notifications
+NEXT_PUBLIC_VAPID_PUBLIC_KEY=''
+VAPID_PRIVATE_KEY=''
+VAPID_SUBJECT=''
+
+# Google sign-in and Drive
+GOOGLE_CLIENT_ID=''
+GOOGLE_CLIENT_SECRET=''
+GOOGLE_API_KEY=''
+
+# Live exam updates
+PUSHER_APP_ID=''
+PUSHER_SECRET=''
+NEXT_PUBLIC_PUSHER_KEY=''
+NEXT_PUBLIC_PUSHER_CLUSTER=''
+
+# Retreat registration sheet (the first one is long, and starts with a curly bracket)
+RETREAT_SHEETS_SERVICE_ACCOUNT_JSON=''
+RETREAT_REGISTRATION_SPREADSHEET_ID=''
+
+# Only if Vercel has them: take off the # in front
+#APP_URL=''
+#COPTIC_IO_API_URL=''
+#AUDIT_MAX_EVENTS=''
