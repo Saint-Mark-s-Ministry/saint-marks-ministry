@@ -21,6 +21,7 @@ services:
     build:
       context: ${SOURCE:?set SOURCE to a checkout (see source.yml)}
       target: migrate
+    pull_policy: build # Synology reuses an old image otherwise
     image: stmark-test-migrate
     command: ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node_modules/.bin/tsx prisma/seed.ts"]
     environment: &database
@@ -34,6 +35,7 @@ services:
     build:
       context: ${SOURCE}
       target: app
+    pull_policy: build
     image: stmark-test-app
     restart: unless-stopped
     ports:
@@ -59,6 +61,7 @@ services:
     build:
       context: ${SOURCE}
       target: jobs
+    pull_policy: build
     image: stmark-test-jobs
     restart: unless-stopped
     environment:
@@ -76,6 +79,7 @@ services:
     build:
       context: ${SOURCE}
       target: backup
+    pull_policy: build
     image: stmark-test-backup
     restart: unless-stopped
     environment:
