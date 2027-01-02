@@ -18,7 +18,10 @@ services:
       retries: 20
 
   migrate:
-    image: ghcr.io/saint-mark-s-ministry/saint-marks-ministry-migrate:${TAG:?set TAG}
+    build:
+      context: ${SOURCE:?set SOURCE to a checkout or a Git URL}
+      target: migrate
+    image: stmark-test-migrate
     command: ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node_modules/.bin/tsx prisma/seed.ts"]
     environment: &database
       SP_DATABASE_URL: postgresql://stmark:${DB_PASSWORD}@db:5432/stmark
@@ -28,7 +31,10 @@ services:
         condition: service_healthy
 
   app:
-    image: ghcr.io/saint-mark-s-ministry/saint-marks-ministry:${TAG}
+    build:
+      context: ${SOURCE}
+      target: app
+    image: stmark-test-app
     restart: unless-stopped
     ports:
       - "3080:3000"
