@@ -3,6 +3,7 @@ import { handleApiError } from '@/lib/api-utils'
 import { normalizePhoneForDialing } from '@/lib/contact-links'
 import { prisma } from '@/lib/prisma'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { getRegistrationName } from '@/lib/registration-name'
 import { guestEmail, registerGuest } from '@/lib/retreat-guest'
 import { getRetreatViewer } from '@/lib/retreat-registration-access'
 import { scheduleRetreatSheetSync } from '@/lib/retreat-registration-sheets'
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
     if (typeof retreatKey !== 'string' || !retreatKey) {
       return NextResponse.json({ error: 'Choose a retreat.' }, { status: 400 })
     }
-    const fullName = String(form.get('fullName') ?? '').trim()
+    const fullName = getRegistrationName({ firstName: form.get('firstName'), lastName: form.get('lastName') })
     const phone = String(form.get('phone') ?? '').trim()
     const shirtSize = RETREAT_SIZES.find(size => size === form.get('shirtSize'))
     const crewneckSize = RETREAT_SIZES.find(size => size === form.get('crewneckSize'))
@@ -70,7 +71,7 @@ export async function POST(request: Request) {
       permissionSlip: new Uint8Array(await uploadedSlip.arrayBuffer()),
       permissionSlipContentType: slipType,
     } : null
-    const validContact = fullName && fullName.length <= 160 && normalizePhoneForDialing(phone) && phone.length <= 40
+    const validContact = normalizePhoneForDialing(phone) && phone.length <= 40
     const saved = await prisma.$transaction(async (tx) => {
       // Hold the schedule until the registration commits so a simultaneous
       // staff edit cannot close the window between its check and the write.
@@ -88,6 +89,7 @@ export async function POST(request: Request) {
         return completed.count ? 'saved' : 'closed'
       }
       if (account?.isStudent && !slipData) return 'missing-slip'
+      if (!fullName || fullName.length > 160) return 'invalid-name'
       if (!validContact || !shirtSize || !crewneckSize) return 'invalid'
       const details = { fullName, phone, shirtSize, crewneckSize }
       if (email) return registerGuest(tx, retreatKey, email, code, details)
@@ -110,7 +112,8 @@ export async function POST(request: Request) {
     if (saved === 'invalid-code') return NextResponse.json({ error: 'That code is incorrect or expired. Try again or request a new code.' }, { status: 400 })
     if (saved === 'sign-in') return NextResponse.json({ error: 'Please sign in with this email to register.' }, { status: 409 })
     if (saved === 'missing-slip') return NextResponse.json({ error: 'Upload your signed permission slip to register.' }, { status: 400 })
-    if (saved === 'invalid') return NextResponse.json({ error: 'Enter a full name, phone number, and both clothing sizes.' }, { status: 400 })
+    if (saved === 'invalid-name') return NextResponse.json({ error: 'Enter your first and last name, up to 160 characters combined.' }, { status: 400 })
+    if (saved === 'invalid') return NextResponse.json({ error: 'Enter your phone number and both clothing sizes.' }, { status: 400 })
     if (saved === 'saved') after(scheduleRetreatSheetSync)
     return NextResponse.json({ success: true })
   } catch (error) {

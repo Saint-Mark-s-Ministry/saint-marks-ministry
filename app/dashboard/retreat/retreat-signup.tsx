@@ -60,15 +60,18 @@ export async function RetreatSignup({ retreat, viewer, today }: {
   const status = retreatRegistrationStatus(retreat, today)
   const isStudent = viewer?.isStudent
   const readOnly = viewer?.readOnly
+  const preview = Boolean(isStudent && viewer?.isViewingAs)
   const registration = viewer ? await prisma.retreatRegistration.findUnique({
     where: { retreatKey_userId: { retreatKey: retreat.id, userId: viewer.user.id } },
     select: { fullName: true, phone: true, shirtSize: true, crewneckSize: true, permissionSlipContentType: true },
   }) : null
+  const [firstName, ...lastName] = (registration?.fullName || viewer?.user.name || '').trim().split(/\s+/)
+  const registered = registration && (!isStudent || registration.permissionSlipContentType)
 
   return (
     <div className="flex flex-col gap-4">
       {isStudent && <p className="text-sm text-ink-2">To attend, submit your Servants Prep application and upload a signed permission slip.</p>}
-      {registration && (!isStudent || registration.permissionSlipContentType) ? (
+      {registered && (
         <div className="flex flex-col gap-3">
           <div role="status" className="flex items-center gap-2 rounded-md bg-good-tint p-3 text-sm font-medium text-good">
             <CheckCircle2 className="size-5 shrink-0" aria-hidden />
@@ -80,14 +83,15 @@ export async function RetreatSignup({ retreat, viewer, today }: {
             </a>
           )}
         </div>
-      ) : readOnly ? (
+      )}
+      {registered && !(preview && status === 'open') ? null : readOnly && !preview ? (
         <p className="text-sm text-ink-3">Registration is unavailable in read-only mode.</p>
       ) : status !== 'open' ? (
         isStudent && registration?.fullName ? (
           <div className="flex flex-col gap-3">
             <p className="text-sm text-ink-2">Your signup is saved. Your permission slip is pending.</p>
             {status === 'closed' && canAddRetreatSlip(retreat, today) && (
-              <RetreatForm key={retreat.id} action={RETREAT_REGISTRATION_API} label="Save permission slip">
+              <RetreatForm key={retreat.id} action={RETREAT_REGISTRATION_API} label="Save permission slip" preview={preview}>
                 <input type="hidden" name="retreatKey" value={retreat.id} />
                 <PermissionSlipField blankSlipUrl={retreat.blankSlipUrl} />
               </RetreatForm>
@@ -98,19 +102,29 @@ export async function RetreatSignup({ retreat, viewer, today }: {
         )
       ) : (
         <>
-          {registration && <p className="text-sm text-ink-2">{registration.fullName
+          {registration && !registered && <p className="text-sm text-ink-2">{registration.fullName
             ? 'Your signup is saved. Upload your signed permission slip to complete registration.'
             : 'Complete the remaining details for your existing signup.'}</p>}
-          <RetreatForm key={retreat.id} action={RETREAT_REGISTRATION_API} guest={!viewer} label={registration?.fullName ? 'Update registration' : 'Register for the retreat'}>
+          <RetreatForm
+            key={retreat.id}
+            action={RETREAT_REGISTRATION_API}
+            guest={!viewer}
+            preview={preview}
+            label={registration?.fullName && !registered ? 'Update registration' : 'Register for the retreat'}
+          >
             <input type="hidden" name="retreatKey" value={retreat.id} />
             {viewer ? (
               <p className="break-words text-sm text-ink-2 sm:col-span-2">{viewer.user.email}</p>
             ) : <GuestFields retreatKey={retreat.id} />}
             <label className={fieldClassName}>
-              Full name
-              <Input name="fullName" autoComplete="name" defaultValue={registration?.fullName || viewer?.user.name || ''} maxLength={160} required />
+              First name
+              <Input name="firstName" autoComplete="given-name" defaultValue={firstName} maxLength={160} required />
             </label>
             <label className={fieldClassName}>
+              Last name
+              <Input name="lastName" autoComplete="family-name" defaultValue={lastName.join(' ')} maxLength={160} required />
+            </label>
+            <label className={`${fieldClassName} sm:col-span-2`}>
               Phone number
               <Input name="phone" type="tel" autoComplete="tel" defaultValue={registration?.phone || viewer?.user.phone || ''} maxLength={40} required />
             </label>
