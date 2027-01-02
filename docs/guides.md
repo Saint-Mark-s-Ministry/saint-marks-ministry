@@ -16,13 +16,13 @@ each desktop video.
 
 Current topics are lesson materials, QR attendance, weekly attendance, class
 follow-up, learning names, Elementary homework, contact-update QR, memorization,
-and lesson/birthday calendar subscriptions. Attendance and Care have Watch guide links; the QR dialog's
+lesson/birthday calendar subscriptions, and visitation route planning. Attendance and Care have Watch guide links; the QR dialog's
 Servant controls also links directly to its QR guide.
 
 ## Updating media
 
 The editable Remotion projects are delivered separately with the media source
-archives. All nine compositions share one 60 fps template and
+archives. The Sunday School compositions share one 60 fps template and
 use real application screenshots with fictional data. Narration is locally
 generated Kokoro `af_heart` at 1.02× native speed; it is not a human recording.
 Use clear verbs such as “take attendance” in narration. Keep screen framing

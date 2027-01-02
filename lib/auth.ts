@@ -10,6 +10,7 @@ import { checkLoginRateLimit, resetLoginRateLimit } from "./rate-limit"
 import { seesAllSundaySchoolClasses } from "./roles"
 import { recordAuditEvent } from "./audit"
 import { normalizeEmail } from "./email"
+import { linkGuestRegistrations } from "./retreat-guest"
 import { classBelongsToElementaryBand } from "./sunday-school-homework"
 import { authenticatePasskey, passkeyTokenFromHeader } from "./passkeys"
 import { hasViewAsAccess } from "./view-as-access"
@@ -418,6 +419,12 @@ export const authOptions: NextAuthOptions = {
           token.profileImageUrl = dbUser.profileImageUrl ?? null
           token.validatedAt = Date.now()
         }
+      }
+
+      if (user && account && token.id && user.email && !token.mustChangePassword) {
+        await linkGuestRegistrations(token.id, user.email).catch(() => {
+          console.error('Unable to link verified guest retreat registrations')
+        })
       }
 
       // Handle session update (e.g., after password change, profile pic, name)

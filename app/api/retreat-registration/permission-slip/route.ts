@@ -12,7 +12,7 @@ export async function GET(request: Request) {
     const userId = params.get('userId') || viewer.user.id
     // Older roster links point to the original, now unscheduled retreat.
     const retreatKey = params.get('retreatKey') || 'servants-prep-retreat'
-    if (!viewer.canManageRoster && userId !== viewer.user.id) {
+    if (!viewer.canManageRoster && (!viewer.isStudent || userId !== viewer.user.id)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 

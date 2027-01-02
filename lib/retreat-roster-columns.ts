@@ -25,7 +25,9 @@ export type Column = typeof columns[number][0]
 
 export function cellText(attendee: Attendee, column: Column) {
   switch (column) {
-    case 'permissionSlipContentType': return attendee.permissionSlipContentType ? 'Uploaded' : 'Pending'
+    case 'permissionSlipContentType':
+      if (attendee.permissionSlipContentType) return 'Uploaded'
+      return attendee.attendeeRole === 'Student' ? 'Pending' : 'Not required'
     case 'attended': return attendee.attended ? 'Present' : 'Unmarked'
     case 'trackingCheckbox': return attendee.trackingCheckbox ? 'Yes' : 'No'
     case 'registeredAt': return formatDateUTC(attendee.registeredAt, { weekday: undefined })

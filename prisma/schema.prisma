@@ -1634,8 +1634,10 @@ model Retreat {
 }
 
 model RetreatRegistration {
+  id                        String   @id @default(dbgenerated("gen_random_uuid()::text"))
   retreatKey                String
-  userId                    String
+  userId                    String?
+  guestEmail                String?
   registeredAt              DateTime @default(now())
   fullName                  String?
   phone                     String?
@@ -1651,12 +1653,24 @@ model RetreatRegistration {
   cabinAssignment           String?
   attendeeRole              String?
   attended                  Boolean?
-  user                      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   retreat                    Retreat @relation(fields: [retreatKey], references: [id], onDelete: Restrict)
 
-  @@id([retreatKey, userId])
+  @@unique([retreatKey, userId])
+  @@unique([retreatKey, guestEmail])
   @@index([userId])
+  @@index([guestEmail])
+}
+
+model RetreatGuestCode {
+  retreatKey String
+  email      String
+  codeHash   String
+  expiresAt  DateTime
+
+  @@id([retreatKey, email])
+  @@index([expiresAt])
 }
 
 model RegistrationSubmission {

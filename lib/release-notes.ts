@@ -17,6 +17,21 @@ export interface ReleaseNote {
 // Confirm this entry's date when the weekly release is deployed.
 export const releaseNotes: ReleaseNote[] = [
   {
+    id: '2026-12-31-visitation-map',
+    date: '2026-12-31',
+    title: 'Plan Sunday School visits and invite servants to the retreat',
+    summary: 'Plan a route for home visits or share a registration link for the Servants Prep retreat.',
+    changes: {
+      new: [
+        'In Care → Visits & calls, choose Plan visitation map. Select up to five homes. Matching New Jersey addresses get pins automatically, and you can place or move a pin yourself.',
+        'Drag stops into your preferred order, or choose Suggest route for three or more pinned homes. It keeps your first stop and minimizes straight-line distance. Choose Open in Maps for driving directions.',
+        'For Waze and other phone apps, choose Waze & other apps under Open in Maps. Pick a stop to open, share, or copy its location.',
+        'Watch Plan a visitation route in Guides for a walkthrough of the map and trip controls.',
+        'In Retreat registration, Prep staff can copy a link for each retreat and sign up under My registration. Servants can sign in or use an email code if they have no account. Students sign in and upload a signed permission slip.',
+      ],
+    },
+  },
+  {
     id: '2026-11-14',
     date: '2026-11-14',
     title: 'Passkey guide and more accurate attendance averages',

@@ -6,6 +6,14 @@ export const RETREAT_SLIP_MAX_BYTES = 4 * 1024 * 1024
 export const RETREAT_FLYER_MAX_BYTES = 4 * 1024 * 1024
 export const RETREAT_REGISTRATION_API = '/api/retreat-registration'
 
+export function retreatInvitePath(retreatKey: string) {
+  return `/retreat/${encodeURIComponent(retreatKey)}`
+}
+
+export function retreatReturnPath(key: string | null) {
+  return key && /^[a-zA-Z0-9_-]{1,128}$/.test(key) ? retreatInvitePath(key) : null
+}
+
 export function blankSlipDownloadUrl(value: string) {
   const url = URL.parse(value.trim())
   if (!url || url.protocol !== 'https:' || url.username || url.password) return null

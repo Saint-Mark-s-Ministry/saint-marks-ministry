@@ -75,8 +75,10 @@ export async function proxy(request: NextRequest) {
   }
 
   const url = request.nextUrl.clone()
+  const retreat = pathname.match(/^\/retreat\/([a-zA-Z0-9_-]{1,128})$/)
   url.pathname = "/change-password"
   url.search = ""
+  if (retreat) url.searchParams.set("retreat", retreat[1])
   return NextResponse.redirect(url)
 }
 

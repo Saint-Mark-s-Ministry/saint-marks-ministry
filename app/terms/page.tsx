@@ -13,7 +13,7 @@ export function TermsPageContent() {
       eyebrow="Terms"
       title="Terms of Service"
       description="These terms set expectations for appropriate, secure use of the ministry web portal, associated mobile app, and the records available through them."
-      lastUpdated="October 14, 2026"
+      lastUpdated="December 31, 2026"
       sections={[
         {
           title: 'Agreement and authority',
@@ -115,6 +115,23 @@ export function TermsPageContent() {
           ),
         },
         {
+          title: 'Sunday School visitation maps',
+          content: (
+            <>
+              <p>
+                Use home addresses and map pins only to plan authorized ministry visits. Keep route
+                links private. Do not post them publicly or share them with anyone who lacks permission
+                to see every location on the trip.
+              </p>
+              <p>
+                Check each address and pin before traveling. The suggested order uses straight-line
+                distances between stops. Google Maps, Apple Maps, Waze, and other navigation apps provide
+                driving directions under their own terms. Follow church safeguarding practices when arranging and making visits.
+              </p>
+            </>
+          ),
+        },
+        {
           title: 'Parent and guardian responsibilities',
           content: (
             <p>
@@ -171,7 +188,7 @@ export function TermsPageContent() {
           content: (
             <p>
               The portal may rely on or link to third-party hosting, database, authentication, storage, analytics,
-              push-notification, and curriculum services. Your use of a third-party service may also be governed by
+              push-notification, mapping, and curriculum services. Your use of a third-party service may also be governed by
               that provider&apos;s terms. The church does not control an external site merely because the portal links
               to it and is not responsible for third-party content or independent practices.
             </p>

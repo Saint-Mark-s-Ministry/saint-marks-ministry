@@ -57,9 +57,9 @@ export async function syncRetreatRegistrationsToSheets() {
     await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(710231002)`
     const [registrations, metadata] = await Promise.all([
       tx.retreatRegistration.findMany({
-        orderBy: [{ registeredAt: 'asc' }, { retreatKey: 'asc' }, { userId: 'asc' }],
+        orderBy: [{ registeredAt: 'asc' }, { retreatKey: 'asc' }, { id: 'asc' }],
         select: {
-          retreatKey: true, userId: true, registeredAt: true, fullName: true, phone: true, shirtSize: true, crewneckSize: true,
+          retreatKey: true, userId: true, guestEmail: true, registeredAt: true, fullName: true, phone: true, shirtSize: true, crewneckSize: true,
           permissionSlipContentType: true, trackingCheckbox: true, paid: true, paymentAmount: true,
           paymentReceivedBy: true, paymentMethod: true, cabinAssignment: true, attendeeRole: true, attended: true,
           user: { select: { name: true, email: true, role: true } },
@@ -82,11 +82,11 @@ export async function syncRetreatRegistrationsToSheets() {
     const values = [
       rosterHeaders,
       ...registrations.map((entry) => [
-        entry.registeredAt.toISOString(), entry.fullName || entry.user.name, entry.user.email,
-        entry.phone, entry.permissionSlipContentType && appUrl ? new URL(retreatSlipPath(entry.retreatKey, entry.userId), appUrl).href : null,
+        entry.registeredAt.toISOString(), entry.fullName || entry.user?.name, entry.user?.email || entry.guestEmail,
+        entry.phone, entry.userId && entry.permissionSlipContentType && appUrl ? new URL(retreatSlipPath(entry.retreatKey, entry.userId), appUrl).href : null,
         entry.shirtSize, entry.crewneckSize, entry.trackingCheckbox, entry.paid, entry.paymentAmount?.toNumber(),
         entry.paymentReceivedBy, entry.paymentMethod, entry.cabinAssignment,
-        entry.attendeeRole || defaultRetreatAttendeeRole(entry.user.role), entry.attended,
+        entry.attendeeRole || defaultRetreatAttendeeRole(entry.user?.role ?? 'SERVANT'), entry.attended,
         entry.retreat.startsOn
           ? `${entry.retreat.title} (${entry.retreat.startsOn.toISOString().slice(0, 10)})`
           : entry.retreat.title,

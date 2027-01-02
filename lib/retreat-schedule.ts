@@ -34,8 +34,9 @@ export function canAddRetreatSlip(retreat: RetreatDates, today: Date) {
   return !!retreat.startsOn && today < retreat.startsOn
 }
 
-export function retreatVisibility(viewer: { user: { id: string }; canManageRoster: boolean }, today: Date): Prisma.RetreatWhereInput {
+export function retreatVisibility(viewer: { user: { id: string }; canManageRoster: boolean; isStudent: boolean }, today: Date): Prisma.RetreatWhereInput {
   if (viewer.canManageRoster) return {}
+  if (!viewer.isStudent) return { opensOn: { lte: today }, closesOn: { gte: today } }
   return {
     opensOn: { lte: today },
     OR: [

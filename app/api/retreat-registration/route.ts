@@ -2,6 +2,8 @@ import { after, NextResponse } from 'next/server'
 import { handleApiError } from '@/lib/api-utils'
 import { normalizePhoneForDialing } from '@/lib/contact-links'
 import { prisma } from '@/lib/prisma'
+import { checkRateLimit } from '@/lib/rate-limit'
+import { guestEmail, registerGuest } from '@/lib/retreat-guest'
 import { getRetreatViewer } from '@/lib/retreat-registration-access'
 import { scheduleRetreatSheetSync } from '@/lib/retreat-registration-sheets'
 import {
@@ -29,9 +31,9 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const viewer = await getRetreatViewer()
-    if ('error' in viewer) return NextResponse.json({ error: viewer.error }, { status: viewer.status })
-    if (!viewer.canRegister) return NextResponse.json({ error: 'Registration is for Servants Prep students.' }, { status: 403 })
-    if (viewer.readOnly) return NextResponse.json({ error: 'Registration is unavailable in View as mode.' }, { status: 403 })
+    if ('error' in viewer && viewer.status !== 401) return NextResponse.json({ error: viewer.error }, { status: viewer.status })
+    const account = 'error' in viewer ? null : viewer
+    if (account?.readOnly) return NextResponse.json({ error: 'Registration is unavailable in read-only mode.' }, { status: 403 })
 
     const form = await request.formData().catch(() => null)
     if (!form) return NextResponse.json({ error: 'Choose a permission slip and submit the form again.' }, { status: 400 })
@@ -43,7 +45,20 @@ export async function POST(request: Request) {
     const phone = String(form.get('phone') ?? '').trim()
     const shirtSize = RETREAT_SIZES.find(size => size === form.get('shirtSize'))
     const crewneckSize = RETREAT_SIZES.find(size => size === form.get('crewneckSize'))
-    const slip = form.get('permissionSlip')
+    const email = account ? null : guestEmail(form.get('email'))
+    const code = String(form.get('code') ?? '').trim()
+    if (!account) {
+      if (!email || !/^\d{6}$/.test(code)) {
+        return NextResponse.json({ error: 'Enter your email and the six-digit code we sent you.' }, { status: 400 })
+      }
+      const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+      const limits = await Promise.all([
+        checkRateLimit(`retreat-verify:${email}`, 5, 10 * 60_000),
+        checkRateLimit(`retreat-verify-ip:${ip}`, 40, 10 * 60_000),
+      ])
+      if (limits.some(limit => !limit.allowed)) return NextResponse.json({ error: 'Too many attempts. Try again in 10 minutes.' }, { status: 429 })
+    }
+    const slip = account?.isStudent ? form.get('permissionSlip') : null
 
     const uploadedSlip = slip instanceof File && (slip.name || slip.size) ? slip : null
     const slipType = uploadedSlip && RETREAT_SLIP_TYPES.find(type => type === uploadedSlip.type)
@@ -56,7 +71,6 @@ export async function POST(request: Request) {
       permissionSlipContentType: slipType,
     } : null
     const validContact = fullName && fullName.length <= 160 && normalizePhoneForDialing(phone) && phone.length <= 40
-    const userId = viewer.user.id
     const saved = await prisma.$transaction(async (tx) => {
       // Hold the schedule until the registration commits so a simultaneous
       // staff edit cannot close the window between its check and the write.
@@ -66,20 +80,25 @@ export async function POST(request: Request) {
       const today = retreatCalendarDay()
       const status = retreatRegistrationStatus(retreat, today)
       if (status !== 'open') {
-        if (status !== 'closed' || !slipData || !canAddRetreatSlip(retreat, today)) return 'closed'
+        if (status !== 'closed' || !account?.isStudent || !slipData || !canAddRetreatSlip(retreat, today)) return 'closed'
         const completed = await tx.retreatRegistration.updateMany({
-          where: { retreatKey, userId, fullName: { not: null }, permissionSlipContentType: null },
+          where: { retreatKey, userId: account.user.id, fullName: { not: null }, permissionSlipContentType: null },
           data: slipData,
         })
         return completed.count ? 'saved' : 'closed'
       }
-      if (!slipData) return 'missing-slip'
+      if (account?.isStudent && !slipData) return 'missing-slip'
       if (!validContact || !shirtSize || !crewneckSize) return 'invalid'
-      const booking = { fullName, phone, shirtSize, crewneckSize, ...slipData }
+      const details = { fullName, phone, shirtSize, crewneckSize }
+      if (email) return registerGuest(tx, retreatKey, email, code, details)
+      if (!account) return 'invalid'
+      const userId = account.user.id
+      const booking = { ...details, ...slipData, attendeeRole: account.isStudent ? 'Student' : 'Servant' }
       const created = await tx.retreatRegistration.createMany({
         data: { retreatKey, userId, ...booking }, skipDuplicates: true,
       })
       if (created.count) return 'saved'
+      if (!account.isStudent) return 'unchanged'
       const completed = await tx.retreatRegistration.updateMany({
         where: { retreatKey, userId, permissionSlipContentType: null },
         data: booking,
@@ -88,6 +107,8 @@ export async function POST(request: Request) {
     })
     if (saved === 'missing') return NextResponse.json({ error: 'Retreat not found.' }, { status: 404 })
     if (saved === 'closed') return NextResponse.json({ error: 'Registration for this retreat is closed.' }, { status: 409 })
+    if (saved === 'invalid-code') return NextResponse.json({ error: 'That code is incorrect or expired. Try again or request a new code.' }, { status: 400 })
+    if (saved === 'sign-in') return NextResponse.json({ error: 'Please sign in with this email to register.' }, { status: 409 })
     if (saved === 'missing-slip') return NextResponse.json({ error: 'Upload your signed permission slip to register.' }, { status: 400 })
     if (saved === 'invalid') return NextResponse.json({ error: 'Enter a full name, phone number, and both clothing sizes.' }, { status: 400 })
     if (saved === 'saved') after(scheduleRetreatSheetSync)
