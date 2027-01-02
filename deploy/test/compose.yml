@@ -19,7 +19,7 @@ services:
 
   migrate:
     build:
-      context: ${SOURCE:?set SOURCE to a checkout or a Git URL}
+      context: ${SOURCE:?set SOURCE to a checkout (see source.yml)}
       target: migrate
     image: stmark-test-migrate
     command: ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node_modules/.bin/tsx prisma/seed.ts"]
