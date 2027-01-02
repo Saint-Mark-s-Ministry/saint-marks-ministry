@@ -13,4 +13,12 @@ curl -fsS -b "$jar" -c "$jar" -o /dev/null "$base/api/auth/callback/credentials"
   --data-urlencode "csrfToken=$csrf" --data-urlencode "email=priest@church.com" \
   --data-urlencode "password=password123" --data-urlencode "json=true"
 curl -fsS -b "$jar" "$base/api/auth/session" | grep -q 'priest@church.com'
+
+# An upload comes back unchanged to someone signed in, and to nobody else.
+png=$(mktemp); trap 'rm -f "$jar" "$png"' EXIT
+printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 -d > "$png"
+file=$(curl -fsS -b "$jar" -F "file=@$png;type=image/png" "$base/api/profile-picture/upload" | sed -E 's/.*"url":"([^"]+)".*/\1/')
+[[ $file == /api/files/profile-pictures/* ]]
+curl -fsS -b "$jar" "$base$file" | cmp - "$png"
+[[ $(curl -sS -o /dev/null -w '%{http_code}' "$base$file") == 401 ]]
 echo "smoke test passed: $base"

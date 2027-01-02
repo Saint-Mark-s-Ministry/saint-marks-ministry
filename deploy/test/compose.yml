@@ -43,6 +43,9 @@ services:
       NEXTAUTH_URL: ${NEXTAUTH_URL:?set NEXTAUTH_URL}
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?set NEXTAUTH_SECRET}
       EMAIL_DELIVERY: sandbox
+      FILE_STORAGE_DIR: /data/files
+    volumes:
+      - files:/data/files
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
@@ -52,4 +55,5 @@ services:
         condition: service_completed_successfully
 
 volumes:
+  files:
   db:

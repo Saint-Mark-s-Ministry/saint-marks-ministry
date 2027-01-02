@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server'
 import { NotificationType, RegistrationStatus, type Prisma } from '@prisma/client'
 import { randomUUID } from 'node:crypto'
-import { head, put } from '@vercel/blob'
-import { generateClientTokenFromReadWriteToken } from '@vercel/blob/client'
+import { createUploadToken, head, put } from '@/lib/file-storage'
 import { getAnnualMentorRequirement } from '@/lib/annual-mentor-information'
 import { prisma } from '@/lib/prisma'
 import { handleApiError } from '@/lib/api-utils'
@@ -51,7 +50,7 @@ export async function handleApprovalFormUpload(request: Request, studentId: stri
         const fileError = approvalFormFileError({ size: data.size })
         if (fileError) return NextResponse.json({ error: fileError }, { status: 400 })
         const pathname = `${approvalFormPrefix(studentId)}${randomUUID()}/${approvalFormStorageName(filename)}`
-        const clientToken = await generateClientTokenFromReadWriteToken({
+        const clientToken = await createUploadToken({
           pathname,
           allowedContentTypes: [APPROVAL_FORM_CONTENT_TYPE],
           maximumSizeInBytes: APPROVAL_FORM_MAX_BYTES,

@@ -6,7 +6,7 @@
 // slip for a period that is open or has ended, and only replace a slip they
 // uploaded themselves while it is awaiting verification.
 import { NextResponse } from "next/server"
-import { put, del } from "@vercel/blob"
+import { put, del } from "@/lib/file-storage"
 import { Prisma, RoleTag, SlipType } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { requireAuth } from "@/lib/auth-helpers"

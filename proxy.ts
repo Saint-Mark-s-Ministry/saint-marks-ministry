@@ -85,5 +85,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // Skip Next internals and common static assets; everything else passes
   // through the proxy so the password-change gate is enforced uniformly.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|gif|webp|ico|css|js|map|woff|woff2)).*)"],
+  // api/files enforces that gate itself: the proxy would cut uploads off at 10 MB.
+  matcher: ["/((?!api/files/|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|gif|webp|ico|css|js|map|woff|woff2)).*)"],
 }
