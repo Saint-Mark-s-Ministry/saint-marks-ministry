@@ -1,0 +1,23 @@
+# Watches BRANCH and updates the app in compose.yml (see update.sh). It controls
+# Docker, which means full control of the host, so it opens no port and only runs
+# the update.sh beside this file: nothing from the repo runs here, and changing
+# these files in the repo changes nothing until someone copies them over.
+name: stmark-updater
+services:
+  updater:
+    image: docker:27-cli
+    restart: unless-stopped
+    init: true
+    environment:
+      BRANCH: main
+      STACK: /volume1/docker/stmark
+    command:
+      - sh
+      - -c
+      - |
+        until apk add -q --no-cache jq; do sleep 60; done
+        while :; do sh /updater/update.sh || echo "update failed"; sleep 300; done
+    volumes:
+      - ./:/updater:ro
+      - /volume1/docker/stmark:/volume1/docker/stmark # same path, so Docker finds ./backups
+      - /var/run/docker.sock:/var/run/docker.sock

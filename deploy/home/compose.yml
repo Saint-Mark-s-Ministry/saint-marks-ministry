@@ -1,0 +1,93 @@
+# The real app at home. Images come from the updater (updater.yml), which builds
+# each new version before swapping it in. Put the app's keys in keys.txt beside
+# this file (see keys.example.txt). Holds private records.
+name: stmark
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: stmark
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stmark"]
+      interval: 5s
+      retries: 20
+
+  migrate:
+    image: stmark-migrate
+    pull_policy: never
+    environment: &database
+      SP_DATABASE_URL: postgresql://stmark:${DB_PASSWORD}@db:5432/stmark
+      SP_DATABASE_URL_UNPOOLED: postgresql://stmark:${DB_PASSWORD}@db:5432/stmark
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    image: stmark-app
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "3082:3000"
+    env_file: keys.txt
+    environment: # wins over keys.txt
+      <<: *database
+      NEXTAUTH_URL: ${NEXTAUTH_URL:?set NEXTAUTH_URL}
+      CRON_SECRET: ${CRON_SECRET:?set CRON_SECRET}
+      FILE_STORAGE_DIR: /data/files
+      EMAIL_DELIVERY: sandbox # "live" on the day of the move, not before
+    volumes:
+      - files:/data/files
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 2g
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  jobs:
+    profiles: [live] # delete this line on the day of the move, or reminders go out twice
+    image: stmark-jobs
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      APP_URL: http://app:3000
+      CRON_SECRET: ${CRON_SECRET}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [SETGID, SETUID] # crond starts each job as its owner
+    depends_on:
+      app:
+        condition: service_healthy
+
+  backup:
+    image: stmark-backup
+    pull_policy: never
+    restart: unless-stopped
+    env_file: offsite.txt # where the encrypted copy goes
+    environment:
+      PGHOST: db
+      PGUSER: stmark
+      PGDATABASE: stmark
+      PGPASSWORD: ${DB_PASSWORD}
+      BACKUP_PING_URL: ${BACKUP_PING_URL:-} # optional, called after each good backup
+    volumes:
+      - files:/files:ro
+      - ./backups:/backups # create this folder first
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [SETGID, SETUID, DAC_OVERRIDE] # crond, the app's files, the NAS folder
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db:
+  files:
