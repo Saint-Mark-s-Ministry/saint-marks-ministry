@@ -6,7 +6,7 @@ if [ "$(psql -Atc "SELECT to_regclass('_prisma_migrations') IS NOT NULL")" = t ]
   echo "already copied"
   exit 0
 fi
-live=$(sed -n 's/^DATABASE_URL_UNPOOLED=//p' /live.env | tr -d "\"'\r ")
+live=$(sed -n 's/^DATABASE_URL_UNPOOLED=//p' /setup/live.env | tr -d "\"'\r ")
 if [ -z "$live" ]; then
   echo "DATABASE_URL_UNPOOLED is missing in live.env"
   exit 1

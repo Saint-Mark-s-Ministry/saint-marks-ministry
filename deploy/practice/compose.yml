@@ -2,7 +2,7 @@
 # only. Nothing here can email, push or run scheduled jobs, and the live site is
 # only read. Put the live address in live.env beside this file:
 #   DATABASE_URL_UNPOOLED=postgresql://...   (the direct one, not the pooled one)
-# Empty that file once the copy is made.
+# Delete that file once the copy is made.
 name: stmark-practice
 
 services:
@@ -26,12 +26,12 @@ services:
       PGUSER: stmark
       PGDATABASE: stmark
       PGPASSWORD: ${DB_PASSWORD}
-    # Mounted files, so the live address never shows in the container's settings.
+    # Read from a file, so the live address never shows in the container's
+    # settings. The folder is mounted so live.env can be deleted after the copy.
     volumes:
-      - ./live.env:/live.env:ro
-      - ./copy.sh:/copy.sh:ro
+      - .:/setup:ro
     tmpfs: [/tmp] # the dump stays in memory and is gone when this exits
-    command: ["sh", "/copy.sh"]
+    command: ["sh", "/setup/copy.sh"]
     depends_on:
       db:
         condition: service_healthy
@@ -102,6 +102,7 @@ services:
       PGUSER: stmark
       PGDATABASE: stmark
       PGPASSWORD: ${DB_PASSWORD}
+      BACKUP_PING_URL: ${BACKUP_PING_URL:-} # optional, called after each good backup
     volumes:
       - files:/files:ro
       - ./backups:/backups # create this folder first
