@@ -376,7 +376,8 @@ export interface LessonSummary {
 
 export function useLessons(academicYearId?: string | null, options?: SWRConfiguration) {
   return useSWR<LessonSummary[]>(
-    academicYearId ? `/api/lessons?academicYearId=${academicYearId}` : null,
+    // By scheduled date, like curriculum and roll call: a lesson can keep an older year assignment.
+    academicYearId ? `/api/lessons?scheduledInAcademicYearId=${academicYearId}` : null,
     fetcher,
     { ...defaultSWRConfig, ...options }
   )
