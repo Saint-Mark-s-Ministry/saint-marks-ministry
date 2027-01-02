@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { canViewRegistrations, canReviewRegistrations } from '@/lib/roles'
-import { del } from '@vercel/blob'
+import { del } from '@/lib/file-storage'
 import { withRegistrationNameMatches } from '@/lib/registration-name-matches'
 
 /**

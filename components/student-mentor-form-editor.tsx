@@ -2,7 +2,7 @@
 
 import { useId, useState } from 'react'
 import { useSession } from 'next-auth/react'
-import { put } from '@vercel/blob/client'
+import { uploadFile } from '@/lib/file-upload-client'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
@@ -80,7 +80,7 @@ export function StudentMentorFormEditor({ studentId, studentName, onSaved, disab
       const request = (body: object) => fetch(`${endpoint}/upload`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, version: form.version }) })
       const prepared = await readApprovalFormResponse(await request({ action: 'prepare', filename: file.name, size: file.size }))
       if (typeof prepared.pathname !== 'string' || typeof prepared.clientToken !== 'string') throw new Error('Unable to start the upload')
-      const blob = await put(prepared.pathname, file, { access: 'public', token: prepared.clientToken, contentType: APPROVAL_FORM_CONTENT_TYPE, multipart: file.size > 4 * 1024 * 1024 })
+      const blob = await uploadFile(prepared.pathname, file, { access: 'public', token: prepared.clientToken, contentType: APPROVAL_FORM_CONTENT_TYPE, multipart: file.size > 4 * 1024 * 1024 })
       const saved = await readApprovalFormResponse(await request({ action: 'complete', filename: file.name, pathname: blob.pathname }))
       if (typeof saved.url !== 'string' || typeof saved.filename !== 'string' || typeof saved.version !== 'string') throw new Error('Unable to confirm the upload. Refresh the form to check before retrying.')
       setForm(current => current && ({ ...current, approvalFormUrl: saved.url as string, approvalFormFilename: saved.filename as string, version: saved.version as string, pendingReview: Boolean(saved.pendingReview) }))

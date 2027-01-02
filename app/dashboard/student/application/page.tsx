@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Check, CheckCircle2, Circle, Download, Loader2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { mutate } from 'swr'
-import { put as uploadBlob } from '@vercel/blob/client'
+import { uploadFile } from '@/lib/file-upload-client'
 import { useAdminGuard } from '@/hooks/useAdminGuard'
 import { isStudent } from '@/lib/roles'
 import { PageHeader } from '@/components/ds/page-header'
@@ -90,7 +90,7 @@ export default function CompleteApplicationPage() {
       if (typeof prepared.pathname !== 'string' || typeof prepared.clientToken !== 'string') {
         throw new Error('Unable to start the upload. Please refresh the page and try again.')
       }
-      const blob = await uploadBlob(prepared.pathname, file, {
+      const blob = await uploadFile(prepared.pathname, file, {
         access: 'public',
         token: prepared.clientToken,
         contentType: APPROVAL_FORM_CONTENT_TYPE,

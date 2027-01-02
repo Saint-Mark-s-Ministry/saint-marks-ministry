@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { Prisma, RoleTag } from '@prisma/client'
-import { put, del } from '@vercel/blob'
+import { put, del } from '@/lib/file-storage'
 import { requireAuth } from '@/lib/auth-helpers'
 import { getAuthorizationContext, canWriteBusinessData, scopeIdWhere } from '@/lib/authorization'
 import { prisma } from '@/lib/prisma'

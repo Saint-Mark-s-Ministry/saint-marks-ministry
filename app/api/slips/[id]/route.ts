@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { del } from "@vercel/blob"
+import { del } from "@/lib/file-storage"
 import { prisma } from "@/lib/prisma"
 import { requireAuth } from "@/lib/auth-helpers"
 import { canManageData } from "@/lib/roles"

@@ -22,7 +22,7 @@ import { generateTempPassword } from '@/lib/registration-utils'
 import { notifyRegistrationReviewed } from '@/lib/notifications'
 import { backfillAttendanceForStudent } from '@/lib/api-utils'
 import { emailRegistrationApproved, emailRegistrationNotApproved } from '@/lib/mail/notify'
-import { del } from '@vercel/blob'
+import { del } from '@/lib/file-storage'
 
 /**
  * POST /api/registration/submissions/[id]/review

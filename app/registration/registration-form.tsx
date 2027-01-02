@@ -38,6 +38,7 @@ export default function RegistrationForm({ yearName }: { yearName: string | null
   const [isValidating, setIsValidating] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isUploadingProfilePic, setIsUploadingProfilePic] = useState(false)
+  const [profileImagePreview, setProfileImagePreview] = useState('')
 
   const [formData, setFormData] = useState<FormData>({
     email: '',
@@ -126,6 +127,7 @@ export default function RegistrationForm({ yearName }: { yearName: string | null
         profileImageUrl: data.url,
         profileImageFilename: data.filename,
       }))
+      setProfileImagePreview(URL.createObjectURL(file))
       toast.success('Profile picture uploaded!')
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to upload profile picture')
@@ -345,9 +347,9 @@ export default function RegistrationForm({ yearName }: { yearName: string | null
                   <div className="border-2 border-dashed rounded-lg p-4 text-center">
                     {formData.profileImageUrl ? (
                       <div className="flex flex-col items-center gap-2">
-                        {/* eslint-disable-next-line @next/next/no-img-element -- preview of just-uploaded Vercel Blob */}
+                        {/* eslint-disable-next-line @next/next/no-img-element -- local preview; applicants can't open stored files */}
                         <img
-                          src={formData.profileImageUrl}
+                          src={profileImagePreview}
                           alt="Profile preview"
                           className="w-24 h-24 rounded-full object-cover border-2 border-maroon-600"
                         />

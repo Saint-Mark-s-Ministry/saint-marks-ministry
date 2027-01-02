@@ -174,7 +174,7 @@ export function registerInspectionTools(server: McpServer, ctx: McpAuthContext) 
       configuration: {
         authentication: configured('NEXTAUTH_SECRET', 'NEXTAUTH_URL'),
         email: configured('RESEND_API_KEY'),
-        uploads: configured('BLOB_READ_WRITE_TOKEN'),
+        uploads: configured('BLOB_READ_WRITE_TOKEN') || configured('FILE_STORAGE_DIR'),
         realtime: configured('PUSHER_APP_ID', 'NEXT_PUBLIC_PUSHER_KEY', 'PUSHER_SECRET', 'NEXT_PUBLIC_PUSHER_CLUSTER'),
         push: configured('NEXT_PUBLIC_VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'),
       },
