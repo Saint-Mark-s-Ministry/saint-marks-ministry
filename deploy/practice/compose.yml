@@ -1,0 +1,119 @@
+# Practice run with a copy of the real data. Holds private records: home network
+# only. Nothing here can email, push or run scheduled jobs, and the live site is
+# only read. Put the live address in live.env beside this file:
+#   DATABASE_URL_UNPOOLED=postgresql://...   (the direct one, not the pooled one)
+# Delete that file once the copy is made.
+name: stmark-practice
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: stmark
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stmark"]
+      interval: 5s
+      retries: 20
+
+  copy:
+    image: postgres:17-alpine
+    environment:
+      PGHOST: db
+      PGUSER: stmark
+      PGDATABASE: stmark
+      PGPASSWORD: ${DB_PASSWORD}
+    # Read from a file, so the live address never shows in the container's
+    # settings. The folder is mounted so live.env can be deleted after the copy.
+    volumes:
+      - .:/setup:ro
+    tmpfs: [/tmp] # the dump stays in memory and is gone when this exits
+    command: ["sh", "/setup/copy.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  migrate:
+    build:
+      context: ${SOURCE:?set SOURCE}
+      target: migrate
+    image: stmark-practice-migrate
+    pull_policy: build
+    environment: &database
+      SP_DATABASE_URL: postgresql://stmark:${DB_PASSWORD}@db:5432/stmark
+      SP_DATABASE_URL_UNPOOLED: postgresql://stmark:${DB_PASSWORD}@db:5432/stmark
+    depends_on:
+      copy:
+        condition: service_completed_successfully
+
+  files:
+    build:
+      context: ${SOURCE}
+      target: build
+    image: stmark-practice-files
+    pull_policy: build
+    command: ["sh", "-c", "chown node:node /data/files && exec setpriv --reuid=node --regid=node --clear-groups node_modules/.bin/tsx scripts/import-blob-files.ts --apply"]
+    environment:
+      <<: *database
+      FILE_STORAGE_DIR: /data/files
+    volumes:
+      - files:/data/files
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  app:
+    build:
+      context: ${SOURCE}
+      target: app
+    image: stmark-practice-app
+    pull_policy: build
+    restart: unless-stopped
+    ports:
+      - "3081:3000"
+    environment:
+      <<: *database
+      NEXTAUTH_URL: ${NEXTAUTH_URL:?set NEXTAUTH_URL}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?set NEXTAUTH_SECRET}
+      EMAIL_DELIVERY: sandbox
+      FILE_STORAGE_DIR: /data/files
+    volumes:
+      - files:/data/files
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 2g
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  backup:
+    build:
+      context: ${SOURCE}
+      target: backup
+    image: stmark-practice-backup
+    pull_policy: build
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: stmark
+      PGDATABASE: stmark
+      PGPASSWORD: ${DB_PASSWORD}
+      BACKUP_PING_URL: ${BACKUP_PING_URL:-} # optional, called after each good backup
+    volumes:
+      - files:/files:ro
+      - ./backups:/backups # create this folder first
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [SETGID, SETUID, DAC_OVERRIDE] # crond, the app's files, the NAS folder
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db:
+  files:
