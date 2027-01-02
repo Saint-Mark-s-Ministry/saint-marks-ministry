@@ -18,6 +18,7 @@ export STACK=/volume1/docker/stmark BRANCH=main DB_PASSWORD=t CRON_SECRET=t NEXT
 mkdir -p "$STACK" /origin /bin-test
 cp "$here/compose.yml" "$STACK/docker-compose.yml"
 cp "$here/keys.example.txt" "$STACK/keys.txt"
+cp "$here/offsite.example.txt" "$STACK/offsite.txt"
 cleanup() {
   cd "$STACK" && docker compose down -v -t 1 > /dev/null 2>&1
   docker images -q --filter label=stmark=1 | sort -u | xargs -r docker rmi -f > /dev/null 2>&1

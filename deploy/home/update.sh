@@ -2,7 +2,7 @@
 # Brings the app in $STACK to the newest commit on $BRANCH, once GitHub's checks
 # have passed. Builds first, backs up, migrates, then swaps. A failed build or
 # backup leaves the old version running, and an unhealthy one is swapped back.
-# Each version is tried once; saving keys.txt also counts as a change.
+# Each version is tried once; saving keys.txt or offsite.txt also counts.
 set -eu
 repo=Saint-Mark-s-Ministry/saint-marks-ministry
 cd "$STACK"
@@ -10,7 +10,7 @@ say() { echo "$(date -u +%FT%TZ) $*"; }
 
 sha=$(git ls-remote "https://github.com/$repo.git" "refs/heads/$BRANCH" | cut -f1)
 [ -n "$sha" ] || { say "no branch $BRANCH"; exit 1; }
-want="$sha $(cat keys.txt docker-compose.yml | sha256sum | cut -d' ' -f1)"
+want="$sha $(cat keys.txt offsite.txt docker-compose.yml | sha256sum | cut -d' ' -f1)"
 [ "$want" != "$(cat .tried 2>/dev/null || true)" ] || exit 0
 
 for check in check image; do

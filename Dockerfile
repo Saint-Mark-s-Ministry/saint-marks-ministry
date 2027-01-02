@@ -34,8 +34,9 @@ CMD ["crond", "-f", "-l", "8"]
 
 # Nightly backup at 07:30 UTC, before the morning jobs. Needs PGHOST, PGUSER, PGPASSWORD, PGDATABASE.
 FROM postgres:17-alpine AS backup
+RUN apk add --no-cache rclone
 COPY deploy/backup.sh /usr/local/bin/backup
-RUN echo '30 7 * * * backup' > /etc/crontabs/root
+RUN echo '30 7 * * * backup nightly' > /etc/crontabs/root
 ENTRYPOINT []
 CMD ["crond", "-f", "-l", "8"]
 

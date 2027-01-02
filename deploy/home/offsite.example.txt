@@ -1,0 +1,16 @@
+# Off-site copy of the nightly backup, on Cloudflare R2. Keep a copy of this file
+# somewhere other than the NAS (a password manager): without OFFSITE_PASSWORD the
+# off-site backups can't be opened by anyone. Never commit the filled-in copy.
+
+# From R2, Manage API tokens: a token for this one bucket, "Object Read & Write"
+RCLONE_CONFIG_STORE_ACCESS_KEY_ID=''
+RCLONE_CONFIG_STORE_SECRET_ACCESS_KEY=''
+
+# Long and random. Don't change it later, or older copies need the old one.
+OFFSITE_PASSWORD=''
+
+OFFSITE_BUCKET='stmark-backups'
+RCLONE_CONFIG_STORE_ENDPOINT='https://ACCOUNT_ID.r2.cloudflarestorage.com'
+RCLONE_CONFIG_STORE_TYPE='s3'
+RCLONE_CONFIG_STORE_PROVIDER='Cloudflare'
+RCLONE_CONFIG_STORE_NO_CHECK_BUCKET='true'

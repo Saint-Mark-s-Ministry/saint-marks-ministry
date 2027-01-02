@@ -70,6 +70,7 @@ services:
     image: stmark-backup
     pull_policy: never
     restart: unless-stopped
+    env_file: offsite.txt # where the encrypted copy goes
     environment:
       PGHOST: db
       PGUSER: stmark
