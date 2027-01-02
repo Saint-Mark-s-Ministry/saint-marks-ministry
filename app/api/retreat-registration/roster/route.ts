@@ -13,7 +13,12 @@ export async function POST(request: Request) {
 
     const form = await request.formData().catch(() => null)
     if (!form) return NextResponse.json({ error: 'Invalid roster update.' }, { status: 400 })
+    const registrationId = form.get('registrationId')
     const userId = form.get('userId')
+    // An editor opened before deployment still submits the original account key.
+    const identity = typeof registrationId === 'string' && registrationId
+      ? { id: registrationId }
+      : registrationId === null && typeof userId === 'string' && userId ? { userId } : null
     const retreatKey = form.get('retreatKey')
     const amount = String(form.get('paymentAmount') ?? '').trim()
     const attendeeRole = RETREAT_ATTENDEE_ROLES.find(role => role === form.get('attendeeRole'))
@@ -21,13 +26,13 @@ export async function POST(request: Request) {
     const paymentReceivedBy = String(form.get('paymentReceivedBy') ?? '').trim()
     const paymentMethod = String(form.get('paymentMethod') ?? '').trim()
     const cabinAssignment = String(form.get('cabinAssignment') ?? '').trim()
-    if (typeof userId !== 'string' || !userId || typeof retreatKey !== 'string' || !retreatKey || !attendeeRole ||
+    if (!identity || typeof retreatKey !== 'string' || !retreatKey || !attendeeRole ||
         (amount && !/^\d{1,8}(?:\.\d{1,2})?$/.test(amount)) ||
         [paid, paymentReceivedBy, paymentMethod, cabinAssignment].some(value => value.length > 120)) {
       return NextResponse.json({ error: 'Check the role, amount, and text fields.' }, { status: 400 })
     }
     const result = await prisma.retreatRegistration.updateMany({
-      where: { retreatKey, userId },
+      where: { retreatKey, ...identity },
       data: {
         trackingCheckbox: form.get('trackingCheckbox') === 'on',
         attended: form.get('attended') === 'on',

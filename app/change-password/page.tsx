@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { defaultDashboardPath } from '@/lib/dashboard-navigation'
+import { retreatReturnPath } from '@/lib/retreat-registration'
 
 export default function ChangePasswordPage() {
   const { data: session } = useSession()
@@ -99,7 +100,8 @@ export default function ChangePasswordPage() {
       const destination = typeof data.destination === 'string'
         ? data.destination
         : defaultDashboardPath(session?.user)
-      router.replace(destination)
+      const retreat = new URLSearchParams(window.location.search).get('retreat')
+      router.replace(retreatReturnPath(retreat) ?? destination)
       router.refresh()
     } catch (error: unknown) {
       if (error instanceof Error) {

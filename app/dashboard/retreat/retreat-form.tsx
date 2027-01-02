@@ -5,10 +5,11 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { RETREAT_FLYER_MAX_BYTES, RETREAT_SLIP_MAX_BYTES } from '@/lib/retreat-registration'
 
-export function RetreatForm({ action, label, children }: {
+export function RetreatForm({ action, label, children, guest = false }: {
   action: string
   label: string
   children: React.ReactNode
+  guest?: boolean
 }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
@@ -42,13 +43,15 @@ export function RetreatForm({ action, label, children }: {
       const flyerInput = form.elements.namedItem('flyerPhoto')
       if (flyerInput instanceof HTMLInputElement) flyerInput.value = ''
       setSaved(true)
-      router.refresh()
+      if (!guest) router.refresh()
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Unable to save. Please try again.')
     } finally {
       setPending(false)
     }
   }
+
+  if (guest && saved) return <p role="status" className="text-sm text-good">You’re registered for the retreat.</p>
 
   return (
     <form action={action} method="post" encType="multipart/form-data" onSubmit={submit} className="flex flex-col gap-4">

@@ -34,7 +34,7 @@ function AttendeeEditor({ attendee, retreatKey }: { attendee: Attendee; retreatK
         <DialogDescription>{[attendee.email, attendee.phone].filter(Boolean).join(' · ')}</DialogDescription>
         <RetreatForm action={`${RETREAT_REGISTRATION_API}/roster`} label="Save attendee details">
           <input type="hidden" name="retreatKey" value={retreatKey} />
-          <input type="hidden" name="userId" value={attendee.userId} />
+          <input type="hidden" name="registrationId" value={attendee.id} />
           <label className={fieldClassName}>Paid<Input name="paid" maxLength={120} defaultValue={attendee.paid ?? ''} /></label>
           <label className={fieldClassName}>Amount<Input name="paymentAmount" type="number" min="0" max="99999999.99" step="0.01" defaultValue={attendee.paymentAmount} /></label>
           <label className={fieldClassName}>Who received payment<Input name="paymentReceivedBy" maxLength={120} defaultValue={attendee.paymentReceivedBy ?? ''} /></label>
@@ -131,13 +131,13 @@ export function RetreatRoster({ attendees, retreatKey, readOnly }: {
             </thead>
             <tbody>
               {rows.map(attendee => (
-                <tr key={attendee.userId} className="group">
+                <tr key={attendee.id} className="group">
                   <th scope="row" className="sticky left-0 z-10 min-w-36 max-w-48 border-r border-b border-line bg-surface px-3 py-2 font-medium break-words group-hover:bg-hover">
                     {readOnly ? attendee.fullName : <AttendeeEditor attendee={attendee} retreatKey={retreatKey} />}
                   </th>
                   {dataColumns.map(([column]) => (
                     <td key={column} className="max-w-64 border-r border-b border-line px-3 py-2 break-words text-ink-2 group-hover:bg-hover">
-                      {column === 'permissionSlipContentType' && attendee.permissionSlipContentType ? (
+                      {column === 'permissionSlipContentType' && attendee.permissionSlipContentType && attendee.userId ? (
                         <a
                           href={retreatSlipPath(retreatKey, attendee.userId)}
                           aria-label={`Download permission slip for ${attendee.fullName}`}

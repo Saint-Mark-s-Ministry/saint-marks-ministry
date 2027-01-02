@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/browser'
 import { KeyRound } from 'lucide-react'
 import { usePasskeyAvailability } from '@/lib/swr'
+import { retreatReturnPath } from '@/lib/retreat-registration'
 import { passkeyRequest, passkeyClientError } from '@/lib/passkey-client'
 
 function GoogleIcon() {
@@ -37,6 +38,8 @@ function LoginForm() {
   const { data: session, status } = useSession()
   const router = useRouter()
   const searchParams = useSearchParams()
+  const retreat = searchParams.get('retreat')
+  const destination = retreatReturnPath(retreat) ?? '/dashboard'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -77,11 +80,11 @@ function LoginForm() {
 
     // Check if user needs to change password
     if (session.user.mustChangePassword) {
-      router.push('/change-password')
+      router.push(destination === '/dashboard' ? '/change-password' : `/change-password?retreat=${retreat}`)
     } else {
-      router.push('/dashboard')
+      router.push(destination)
     }
-  }, [status, session, router, clearingInvalidSession])
+  }, [status, session, router, clearingInvalidSession, destination, retreat])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -98,7 +101,7 @@ function LoginForm() {
       if (result?.error) {
         setError('Invalid email or password')
       } else {
-        router.push('/dashboard')
+        router.push(destination)
         router.refresh()
       }
     } catch {
@@ -116,7 +119,7 @@ function LoginForm() {
       const response = await startAuthentication({ optionsJSON: options })
       const result = await signIn('passkey', { response: JSON.stringify(response), redirect: false })
       if (!result || result.error) throw new Error('Unable to sign in with this passkey. Try again or use your password or Google account.')
-      router.push('/dashboard')
+      router.push(destination)
       router.refresh()
     } catch (error) { setError(passkeyClientError(error)) }
     finally { setPasskeyLoading(false) }
@@ -125,7 +128,7 @@ function LoginForm() {
   const handleGoogleSignIn = () => {
     setError('')
     setGoogleLoading(true)
-    signIn('google', { callbackUrl: '/dashboard' })
+    signIn('google', { callbackUrl: destination })
   }
 
   // Show loading state while checking session
