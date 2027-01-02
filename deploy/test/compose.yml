@@ -1,0 +1,55 @@
+# Test copy with its own throwaway database and made-up seed data.
+# Home network only: seed accounts use a password that is public in this repo.
+# Never point this at the production database.
+name: stmark-test
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: stmark
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stmark"]
+      interval: 5s
+      retries: 20
+
+  migrate:
+    build:
+      context: ${SOURCE:?set SOURCE to a checkout (see source.yml)}
+      target: migrate
+    image: stmark-test-migrate
+    command: ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node_modules/.bin/tsx prisma/seed.ts"]
+    environment: &database
+      SP_DATABASE_URL: postgresql://stmark:${DB_PASSWORD}@db:5432/stmark
+      SP_DATABASE_URL_UNPOOLED: postgresql://stmark:${DB_PASSWORD}@db:5432/stmark
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build:
+      context: ${SOURCE}
+      target: app
+    image: stmark-test-app
+    restart: unless-stopped
+    ports:
+      - "3080:3000"
+    environment:
+      <<: *database
+      NEXTAUTH_URL: ${NEXTAUTH_URL:?set NEXTAUTH_URL}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?set NEXTAUTH_SECRET}
+      EMAIL_DELIVERY: sandbox
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 2g
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db:

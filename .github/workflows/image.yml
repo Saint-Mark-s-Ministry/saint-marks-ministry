@@ -1,0 +1,50 @@
+name: Image
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - run: bunx tsc --noEmit
+      - run: bun lint
+      - run: bun test:run
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build, start with an empty database and sign in
+        env:
+          SOURCE: ${{ github.workspace }}
+          DB_PASSWORD: ci
+          NEXTAUTH_SECRET: ci-only-secret
+          NEXTAUTH_URL: http://localhost:3080
+        run: |
+          docker compose -f deploy/test/compose.yml build
+          docker compose -f deploy/test/compose.yml up -d
+          # Restarting a NAS project reruns the seed, so it must be repeatable.
+          docker compose -f deploy/test/compose.yml run --rm migrate > /dev/null
+          ./deploy/test/smoke.sh http://localhost:3080
+      - if: failure()
+        run: docker compose -f deploy/test/compose.yml logs --tail 200
+        env: { SOURCE: ., DB_PASSWORD: ci, NEXTAUTH_SECRET: ci-only-secret, NEXTAUTH_URL: "http://localhost:3080" }

@@ -1,0 +1,17 @@
+# Fetches the code for the test copy, then exits. Run again to get the latest.
+name: stmark-source
+services:
+  fetch:
+    image: alpine:3
+    command:
+      - sh
+      - -ec
+      - |
+        apk add -q --no-cache git
+        rm -rf /work/repo.new
+        git clone -q --depth 1 --branch chore/home-hosting https://github.com/Saint-Mark-s-Ministry/saint-marks-ministry.git /work/repo.new
+        rm -rf /work/repo
+        mv /work/repo.new /work/repo
+        git -C /work/repo log -1 --format=%H
+    volumes:
+      - ./:/work
