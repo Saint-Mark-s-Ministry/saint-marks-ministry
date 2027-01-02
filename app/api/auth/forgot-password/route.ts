@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { clientIp } from '@/lib/client-ip'
 import { prisma } from '@/lib/prisma'
 import { normalizeEmail } from '@/lib/email'
 import { checkRateLimit } from '@/lib/rate-limit'
@@ -18,7 +19,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Email is required' }, { status: 400 })
   }
 
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+  const ip = clientIp(req.headers)
   const limits = await Promise.all([
     checkRateLimit(`forgot:${normalizedEmail}`, 3, 15 * 60 * 1000),
     checkRateLimit(`forgot-ip:${ip}`, 10, 15 * 60 * 1000),

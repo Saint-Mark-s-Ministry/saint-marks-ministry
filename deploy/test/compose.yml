@@ -44,6 +44,7 @@ services:
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?set NEXTAUTH_SECRET}
       EMAIL_DELIVERY: sandbox
       FILE_STORAGE_DIR: /data/files
+      CRON_SECRET: ${CRON_SECRET:?set CRON_SECRET}
     volumes:
       - files:/data/files
     security_opt:
@@ -53,6 +54,23 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+
+  jobs:
+    build:
+      context: ${SOURCE}
+      target: jobs
+    image: stmark-test-jobs
+    restart: unless-stopped
+    environment:
+      APP_URL: http://app:3000
+      CRON_SECRET: ${CRON_SECRET}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [SETGID, SETUID] # crond starts each job as its owner
+    depends_on:
+      app:
+        condition: service_healthy
 
 volumes:
   files:

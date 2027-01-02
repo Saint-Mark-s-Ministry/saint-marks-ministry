@@ -7,6 +7,7 @@ coverage
 __tests__
 docs
 deploy
+!deploy/run-job.sh
 apps
 .env*
 *.pem

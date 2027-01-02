@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { clientIp } from '@/lib/client-ip'
 import type { Prisma } from '@prisma/client'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
@@ -46,7 +47,7 @@ export async function submitRosterContactUpdate(
   // the limit. Hash names/IPs so rate-limit records contain no raw identifiers.
   const digest = (value: string) => createHash('sha256').update(value).digest('hex')
   const identity = digest(`${firstName.toLowerCase()}\n${lastName.toLowerCase()}`)
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+  const ip = clientIp(request.headers)
   const identityLimit = await checkRateLimit(`roster-contact:${link.id}:name:${identity}`, 5, WINDOW_MS)
   const networkLimit = await checkRateLimit(`roster-contact:${link.id}:network:${digest(ip)}`, 100, WINDOW_MS)
   if (!identityLimit.allowed || !networkLimit.allowed) {

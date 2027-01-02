@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { clientIp } from '@/lib/client-ip'
 import { handleApiError } from '@/lib/api-utils'
 import { prisma } from '@/lib/prisma'
 import { guestEmail, sendGuestCode } from '@/lib/retreat-guest'
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
     if (!retreat || retreatRegistrationStatus(retreat, retreatCalendarDay()) !== 'open') {
       return NextResponse.json({ error: 'Registration for this retreat is closed.' }, { status: 409 })
     }
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+    const ip = clientIp(request.headers)
     const result = await sendGuestCode(retreatKey, email, ip)
     if (result === 'limited') return NextResponse.json({ error: 'Too many requests. Try again in 10 minutes.' }, { status: 429 })
     if (result === 'failed') return NextResponse.json({ error: 'We couldn’t send the code. Try again or sign in.' }, { status: 503 })

@@ -1,4 +1,5 @@
 import { after, NextResponse } from 'next/server'
+import { clientIp } from '@/lib/client-ip'
 import { handleApiError } from '@/lib/api-utils'
 import { normalizePhoneForDialing } from '@/lib/contact-links'
 import { prisma } from '@/lib/prisma'
@@ -51,7 +52,7 @@ export async function POST(request: Request) {
       if (!email || !/^\d{6}$/.test(code)) {
         return NextResponse.json({ error: 'Enter your email and the six-digit code we sent you.' }, { status: 400 })
       }
-      const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+      const ip = clientIp(request.headers)
       const limits = await Promise.all([
         checkRateLimit(`retreat-verify:${email}`, 5, 10 * 60_000),
         checkRateLimit(`retreat-verify-ip:${ip}`, 40, 10 * 60_000),
