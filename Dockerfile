@@ -32,6 +32,13 @@ COPY deploy/run-job.sh /usr/local/bin/run-job
 RUN jq -er '.crons[] | "\(.schedule) run-job \(.path)"' /tmp/vercel.json > /etc/crontabs/root && rm /tmp/vercel.json
 CMD ["crond", "-f", "-l", "8"]
 
+# Nightly backup at 07:30 UTC, before the morning jobs. Needs PGHOST, PGUSER, PGPASSWORD, PGDATABASE.
+FROM postgres:17-alpine AS backup
+COPY deploy/backup.sh /usr/local/bin/backup
+RUN echo '30 7 * * * backup' > /etc/crontabs/root
+ENTRYPOINT []
+CMD ["crond", "-f", "-l", "8"]
+
 FROM node:22-bookworm-slim AS app
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
