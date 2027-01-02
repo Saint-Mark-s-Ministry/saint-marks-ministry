@@ -24,6 +24,14 @@ ENV NEXT_PUBLIC_VAPID_PUBLIC_KEY=$NEXT_PUBLIC_VAPID_PUBLIC_KEY \
     BUILD_STANDALONE=1
 RUN bun run build
 
+# Runs the scheduled jobs in vercel.json (UTC, as on Vercel). Needs APP_URL and CRON_SECRET.
+FROM alpine:3 AS jobs
+RUN apk add --no-cache curl jq
+COPY vercel.json /tmp/vercel.json
+COPY deploy/run-job.sh /usr/local/bin/run-job
+RUN jq -er '.crons[] | "\(.schedule) run-job \(.path)"' /tmp/vercel.json > /etc/crontabs/root && rm /tmp/vercel.json
+CMD ["crond", "-f", "-l", "8"]
+
 FROM node:22-bookworm-slim AS app
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app

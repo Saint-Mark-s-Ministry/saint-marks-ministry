@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { clientIp } from '@/lib/client-ip'
 import { matchCheckInName, normalizeCheckInName } from '@/lib/sunday-school-check-in-name'
 import { prisma } from '@/lib/prisma'
 import { handleApiError } from '@/lib/api-utils'
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
     const name = normalizeCheckInName(body.name)
     if (!name || name.length > 200) return NextResponse.json({ error: 'Please enter your first and last name.' }, { status: 400, headers })
     const tokenKey = hashCheckInToken(body.token)
-    const network = hashCheckInToken(request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown')
+    const network = hashCheckInToken(clientIp(request.headers))
     const nameKey = hashCheckInToken(name)
     const limits = await Promise.all([
       checkRateLimit(`qr-name:${tokenKey}:${nameKey}`, 10, 15 * 60_000),

@@ -38,6 +38,7 @@ jobs:
           SOURCE: ${{ github.workspace }}
           DB_PASSWORD: ci
           NEXTAUTH_SECRET: ci-only-secret
+          CRON_SECRET: ci-only-cron-secret
           NEXTAUTH_URL: http://localhost:3080
         run: |
           docker compose -f deploy/test/compose.yml build
@@ -45,6 +46,11 @@ jobs:
           # Restarting a NAS project reruns the seed, so it must be repeatable.
           docker compose -f deploy/test/compose.yml run --rm migrate > /dev/null
           ./deploy/test/smoke.sh http://localhost:3080
+          # Every scheduled job is installed, and each one runs.
+          jobs="docker compose -f deploy/test/compose.yml exec -T jobs"
+          $jobs crontab -l
+          [[ $($jobs crontab -l | wc -l) == $(jq '.crons | length' vercel.json) ]]
+          for path in $(jq -r '.crons[].path' vercel.json); do $jobs run-job "$path"; done
       - if: failure()
         run: docker compose -f deploy/test/compose.yml logs --tail 200
-        env: { SOURCE: ., DB_PASSWORD: ci, NEXTAUTH_SECRET: ci-only-secret, NEXTAUTH_URL: "http://localhost:3080" }
+        env: { SOURCE: ., DB_PASSWORD: ci, NEXTAUTH_SECRET: ci-only-secret, CRON_SECRET: ci, NEXTAUTH_URL: "http://localhost:3080" }
