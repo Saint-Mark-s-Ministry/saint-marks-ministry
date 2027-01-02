@@ -72,6 +72,29 @@ services:
       app:
         condition: service_healthy
 
+  backup:
+    build:
+      context: ${SOURCE}
+      target: backup
+    image: stmark-test-backup
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: stmark
+      PGDATABASE: stmark
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - files:/files:ro
+      - backups:/backups
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [SETGID, SETUID, DAC_READ_SEARCH] # crond, and reading the app's files
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
+  backups:
   files:
   db:

@@ -8,6 +8,7 @@ __tests__
 docs
 deploy
 !deploy/run-job.sh
+!deploy/backup.sh
 apps
 .env*
 *.pem
