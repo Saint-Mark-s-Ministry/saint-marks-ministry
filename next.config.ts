@@ -14,6 +14,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Set only by the Dockerfile; Vercel builds are unchanged.
+  output: process.env.BUILD_STANDALONE ? "standalone" : undefined,
   outputFileTracingIncludes: {
     "/api/sunday-school/children/visitation-map": ["./private/visitation-addresses/nj.bin"],
     "/api/guides/servants-prep/*/*": ["./private/sp-guides/**/*"],

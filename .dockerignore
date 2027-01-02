@@ -1,0 +1,12 @@
+.git
+.github
+.next
+.vercel
+node_modules
+coverage
+__tests__
+docs
+deploy
+apps
+.env*
+*.pem
