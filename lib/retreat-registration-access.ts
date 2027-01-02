@@ -24,8 +24,9 @@ export async function getRetreatViewer() {
     if (profile.mustChangePassword && !session.impersonating) return { error: 'Password change required', status: 403 } as const
     const canManageRoster = access.prepStudentScope.kind === 'all'
     const isStudent = profile.role === UserRole.STUDENT || access.roleTags.has(RoleTag.SERVANTS_PREP_STUDENT)
-    const readOnly = Boolean(session.impersonating) || profile.role === UserRole.PRIEST || access.roleTags.has(RoleTag.PRIEST)
-    return { user: { id: user.id, ...profile }, canManageRoster, isStudent, readOnly }
+    const isViewingAs = Boolean(session.impersonating)
+    const readOnly = isViewingAs || profile.role === UserRole.PRIEST || access.roleTags.has(RoleTag.PRIEST)
+    return { user: { id: user.id, ...profile }, canManageRoster, isStudent, isViewingAs, readOnly }
   } catch (error) {
     if (error instanceof AuthorizationError) return { error: 'Forbidden', status: 403 } as const
     throw error

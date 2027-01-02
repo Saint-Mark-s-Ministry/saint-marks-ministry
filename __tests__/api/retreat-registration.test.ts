@@ -67,6 +67,13 @@ describe('retreat invitations', () => {
     expect(mocks.tx.retreatRegistration.createMany).not.toHaveBeenCalled()
   })
 
+  it('blocks submission while viewing as a student', async () => {
+    mocks.viewer.mockResolvedValue({ user: { id: 'student' }, isStudent: true, isViewingAs: true, readOnly: true })
+    expect((await register()).status).toBe(403)
+    expect(mocks.tx.retreatRegistration.createMany).not.toHaveBeenCalled()
+    expect(mocks.tx.retreatRegistration.updateMany).not.toHaveBeenCalled()
+  })
+
   it('uses the authenticated account and ignores a submitted role or identity', async () => {
     mocks.viewer.mockResolvedValue({ user: { id: 'mine' }, isStudent: true, readOnly: false })
     expect((await register({ userId: 'other', attendeeRole: 'Servant' })).status).toBe(400)

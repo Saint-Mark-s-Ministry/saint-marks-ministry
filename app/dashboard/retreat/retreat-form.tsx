@@ -5,11 +5,12 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { RETREAT_FLYER_MAX_BYTES, RETREAT_SLIP_MAX_BYTES } from '@/lib/retreat-registration'
 
-export function RetreatForm({ action, label, children, guest = false }: {
+export function RetreatForm({ action, label, children, guest = false, preview = false }: {
   action: string
   label: string
   children: React.ReactNode
   guest?: boolean
+  preview?: boolean
 }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
@@ -49,6 +50,16 @@ export function RetreatForm({ action, label, children, guest = false }: {
     } finally {
       setPending(false)
     }
+  }
+
+  if (preview) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-ink-2">View as preview. You can try the fields, but changes can’t be submitted or saved.</p>
+        <fieldset className="grid min-w-0 gap-4 sm:grid-cols-2">{children}</fieldset>
+        <Button type="button" disabled className="w-fit">{label}</Button>
+      </div>
+    )
   }
 
   if (guest && saved) return <p role="status" className="text-sm text-good">You’re registered for the retreat.</p>
